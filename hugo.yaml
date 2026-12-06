@@ -9,11 +9,27 @@ buildDrafts: false
 buildFuture: false
 buildExpired: false
 
+# Machine-readable copies for agents and LLM crawlers, next to the HTML:
+#   /llms.txt             index of the site's content (layouts/_default/llms.txt)
+#   /posts/<slug>/index.md  each page as plain Markdown (layouts/_default/single.md), advertised from
+#                           the HTML with <link rel="alternate" type="text/markdown">. Pages with nothing
+#                           to read (archive, search) opt out with `outputs: [html]` in front matter.
+outputFormats:
+  llms:
+    mediaType: text/plain
+    baseName: llms
+    isPlainText: true
+    notAlternative: true
+
 outputs:
   home:
     - HTML
     - RSS
     - JSON
+    - llms
+  page:
+    - HTML
+    - markdown
 
 minify:
   disableXML: true

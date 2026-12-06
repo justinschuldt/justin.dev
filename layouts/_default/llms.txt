@@ -1,0 +1,25 @@
+{{- /* /llms.txt (https://llmstxt.org): a Markdown index of the site for agents and LLM crawlers.
+       Overrides PaperMod's version to add descriptions and to link the Markdown copy of each post. */ -}}
+# {{ site.Title }}
+{{ with site.Params.description }}
+> {{ . }}
+{{ end }}
+{{- with site.Params.author }}
+Personal site of {{ . }}. Every post is also available as plain Markdown at the linked `index.md` URLs.
+{{ end }}
+{{- range site.Sections }}
+{{- $pages := where .RegularPagesRecursive "Params.searchHidden" "ne" true }}
+{{- with $pages }}
+## {{ (index . 0).FirstSection.Title }}
+{{ range . }}
+{{- $url := .Permalink }}
+{{- with .OutputFormats.Get "markdown" }}{{ $url = .Permalink }}{{ end }}
+- [{{ .Title }}]({{ $url }}){{ with .Description | default (.Summary | plainify | htmlUnescape | chomp | truncate 200) }}: {{ . }}{{ end }} ({{ .PublishDate.Format "2006-01-02" }})
+{{- end }}
+{{ end }}
+{{- end }}
+## Optional
+
+- [RSS feed]({{ "index.xml" | absURL }}): full feed of posts
+- [Sitemap]({{ "sitemap.xml" | absURL }})
+- [Archive]({{ "archive/" | absURL }}): all posts by date

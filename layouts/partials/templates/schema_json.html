@@ -1,147 +1,138 @@
-{{- if .IsHome }}
-<script type="application/ld+json">
-{
-  "@context": "https://schema.org",
-  "@type": "WebSite",
-  "name": {{ site.Title }},
-  "url": {{ site.BaseURL }},
-  "description": {{ site.Params.description | plainify | truncate 180 }},
-  "publisher": {
-    "@type": "Person",
-    "name": {{ site.Params.schema.publisherName | default site.Params.author }},
-    "url": {{ site.BaseURL }},
-    "image": {{ site.Params.schema.image | absURL }}
-    {{- with site.Params.schema.sameAs }},
-    "sameAs": [
-      {{- range $i, $e := . }}{{ if $i }}, {{ end }}{{ $e }}{{ end }}
-    ]
-    {{- end }}
-  },
-  "potentialAction": {
-    "@type": "SearchAction",
-    "target": {
-      "@type": "EntryPoint",
-      "urlTemplate": "{{ site.BaseURL }}search/?q={search_term_string}"
-    },
-    "query-input": "required name=search_term_string"
-  }
-}
-</script>
-<script type="application/ld+json">
-{
-  "@context": "https://schema.org",
-  "@type": "Person",
-  "name": {{ site.Params.schema.publisherName | default site.Params.author }},
-  "url": {{ site.BaseURL }},
-  "image": {{ site.Params.schema.image | absURL }}
-  {{- with site.Params.schema.sameAs }},
-  "sameAs": [
-    {{- range $i, $e := . }}{{ if $i }}, {{ end }}{{ $e }}{{ end }}
-  ]
-  {{- end }}
-}
-</script>
-{{- else if (or .IsPage .IsSection) }}
-{{/* BreadcrumbList */}}
-{{- $url := replace .Parent.Permalink ( printf "%s" site.Home.Permalink) "" }}
-{{- $lang_url := strings.TrimPrefix ( printf "%s/" .Lang) $url }}
-{{- $bc_list := (split $lang_url "/")}}
+{{- /*
+  Structured data (schema.org JSON-LD). Overrides PaperMod's partial of the same name, which the theme's
+  head.html includes on every page of a production build.
 
-{{- $scratch := newScratch }}
-<script type="application/ld+json">
-{
-  "@context": "https://schema.org",
-  "@type": "BreadcrumbList",
-  "itemListElement": [
-  {{- range $index, $element := $bc_list }}
+  One <script> per page holding a linked @graph:
 
-    {{- $scratch.Add "path" (printf "%s/" $element ) | safeJS }}
-    {{- $bc_pg := site.GetPage ($scratch.Get "path") -}}
+    every page      WebSite + Person (site owner), then a WebPage node for the page itself
+    below the home  + BreadcrumbList
+    dated content   + BlogPosting (TechArticle under /snippets/, or front matter `schema.type`)
+    lists           the WebPage node is a CollectionPage
 
-    {{- if (and ($bc_pg) (gt (len . ) 0))}}
-    {{- if (and $index)}}, {{end }}
-    {
-      "@type": "ListItem",
-      "position": {{ add 1 $index  }},
-      "name": {{ $bc_pg.Name }},
-      "item": {{ $bc_pg.Permalink | safeHTML }}
-    }
-    {{- end }}
+  Nodes point at each other by @id (author, publisher, isPartOf, mainEntityOfPage), so a crawler reading a
+  single page still gets the whole picture.
 
-  {{- end }}
-  {{- /*  self-page addition  */ -}}
-  {{- if (ge (len $bc_list) 2) }}, {{end }}
-    {
-      "@type": "ListItem",
-      "position": {{len $bc_list}},
-      "name": {{ .Name }},
-      "item": {{ .Permalink | safeHTML }}
-    }
-  ]
-}
-</script>
-{{- if .IsPage }}
-{{- $schemaType := "Article" }}
-{{- if eq .Section "snippets" }}
-  {{- $schemaType = "TechArticle" }}
-{{- end }}
-<script type="application/ld+json">
-{
-  "@context": "https://schema.org",
-  "@type": {{ $schemaType }},
-  "headline": {{ .Title | plainify }},
-  "name": "{{ .Title | plainify }}",
-  "description": {{ with .Description | plainify }}{{ . }}{{ else }}{{ .Summary | plainify }}{{ end -}},
-  "keywords": [
-    {{- if .Params.keywords }}
-    {{ range $i, $e := .Params.keywords }}{{ if $i }}, {{ end }}{{ $e }}{{ end }}
-    {{- else }}
-    {{ range $i, $e := .Params.tags }}{{ if $i }}, {{ end }}{{ $e }}{{ end }}
-    {{- end }}
-  ],
-  "articleBody": {{ .Content | safeJS | htmlUnescape | plainify }},
-  "wordCount": "{{ .WordCount }}",
-  "inLanguage": {{ .Language.Lang | default "en-us" }},
-  {{ if .Params.cover.image -}}
-  "image":
-    {{- if (ne .Params.cover.relative true) -}}
-    {{ .Params.cover.image | absURL }},
+  The graph is built as Hugo dicts and serialised with jsonify. Nothing here is hand-written JSON, so a quote
+  in a title, an empty tag list or a missing image cannot produce invalid output.
+
+  Site-wide values come from params.schema in hugo.yaml; per-post values from front matter (see
+  archetypes/posts.md for the fields).
+*/ -}}
+{{- if ne .Kind "404" -}}
+{{- $cfg := site.Params.schema | default dict -}}
+{{- $home := site.Home.Permalink -}}
+{{- $lang := site.Language.Lang -}}
+{{- $iso := "2006-01-02T15:04:05Z07:00" -}}
+{{- $siteID := print $home "#website" -}}
+{{- $personID := print $home "#person" -}}
+{{- $pageID := print .Permalink "#webpage" -}}
+{{- $siteName := site.Title -}}
+{{- $ownerName := $cfg.publisherName | default site.Params.author | default site.Title -}}
+
+{{- /* Site owner: author and publisher of everything unless a post says otherwise. */ -}}
+{{- $person := dict "@type" ($cfg.publisherType | default "Person") "@id" $personID "name" $ownerName "url" $home -}}
+{{- with $cfg.image }}{{ $person = merge $person (dict "image" (absURL .)) }}{{ end -}}
+{{- with $cfg.sameAs }}{{ $person = merge $person (dict "sameAs" .) }}{{ end -}}
+{{- with $cfg.description }}{{ $person = merge $person (dict "description" .) }}{{ end -}}
+{{- with $cfg.jobTitle }}{{ $person = merge $person (dict "jobTitle" .) }}{{ end -}}
+{{- with $cfg.knowsAbout }}{{ $person = merge $person (dict "knowsAbout" .) }}{{ end -}}
+
+{{- $website := dict "@type" "WebSite" "@id" $siteID "url" $home "name" $siteName "inLanguage" $lang "publisher" (dict "@id" $personID) -}}
+{{- with site.Params.description }}{{ $website = merge $website (dict "description" .) }}{{ end -}}
+
+{{- /* What kind of page is this? */ -}}
+{{- $isUtility := in (slice "archives" "search") .Layout -}}
+{{- $isArticle := and .IsPage (not $isUtility) (not .Date.IsZero) -}}
+{{- $title := .Title | default $siteName -}}
+{{- $description := "" -}}
+{{- if .IsHome }}{{ $description = site.Params.description | default "" }}
+{{- else if .Description }}{{ $description = .Description }}
+{{- else if $isArticle }}{{ $description = .Summary | plainify | htmlUnescape | chomp }}{{ end -}}
+
+{{- /* Images that belong to this page: cover.image, then `images`, then a bundled feature/cover/thumbnail.
+       The site-wide fallback (the headshot) is deliberately not used: it is not a picture of the post. */ -}}
+{{- $images := slice -}}
+{{- if $isArticle -}}
+  {{- $candidates := slice -}}
+  {{- with .Params.cover.image }}{{ $candidates = $candidates | append . }}{{ end -}}
+  {{- with .Params.images }}{{ $candidates = $candidates | append . }}{{ end -}}
+  {{- range $candidates | uniq -}}
+    {{- with $.Resources.GetMatch . -}}
+      {{- $img := dict "@type" "ImageObject" "url" .Permalink -}}
+      {{- if in (slice "jpeg" "png" "webp" "gif") .MediaType.SubType }}{{ $img = merge $img (dict "width" .Width "height" .Height) }}{{ end -}}
+      {{- $images = $images | append $img -}}
     {{- else -}}
-    {{ (path.Join .RelPermalink .Params.cover.image ) | absURL }},
-    {{- end}}
-  {{- else }}
-    {{- $images := partial "templates/_funcs/get-page-images" . -}}
-    {{- with index $images 0 -}}
-  "image": {{ .Permalink }},
-    {{- end }}
+      {{- $images = $images | append (dict "@type" "ImageObject" "url" (absURL .)) -}}
+    {{- end -}}
   {{- end -}}
-  "datePublished": {{ .PublishDate }},
-  "dateModified": {{ .Lastmod }},
-  {{- with (.Params.author | default site.Params.author) }}
-  "author": {
-    "@type": "Person",
-    "name": {{ . }},
-    "url": {{ site.BaseURL }},
-    "image": {{ site.Params.schema.image | absURL }}
-    {{- with site.Params.schema.sameAs }},
-    "sameAs": [
-      {{- range $i, $e := . }}{{ if $i }}, {{ end }}{{ $e }}{{ end }}
-    ]
-    {{- end }}
-  },
-  {{- end }}
-  "mainEntityOfPage": {
-    "@type": "WebPage",
-    "@id": {{ .Permalink | safeHTML }}
-  },
-  "publisher": {
-    "@type": "{{ site.Params.schema.publisherType | default "Person" }}",
-    "name": {{ site.Params.schema.publisherName | default site.Title }},
-    "url": {{ site.BaseURL }},
-    "image": {{ site.Params.schema.image | absURL }}
-  }
-}
-</script>
-{{- end }}{{/* .IsPage end */}}
+  {{- if not $images -}}
+    {{- with (.Resources.ByType "image").GetMatch "{*feature*,*cover*,*thumbnail*}" -}}
+      {{- $images = $images | append (dict "@type" "ImageObject" "url" .Permalink "width" .Width "height" .Height) -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
 
+{{- /* WebPage: one for every URL. */ -}}
+{{- $pageType := "WebPage" -}}
+{{- if eq .Layout "search" }}{{ $pageType = "SearchResultsPage" }}
+{{- else if or (not .IsPage) (eq .Layout "archives") }}{{ $pageType = "CollectionPage" }}{{ end -}}
+{{- $webpage := dict "@type" $pageType "@id" $pageID "url" .Permalink "name" $title "isPartOf" (dict "@id" $siteID) "inLanguage" $lang -}}
+{{- with $description }}{{ $webpage = merge $webpage (dict "description" .) }}{{ end -}}
+{{- if .IsHome }}{{ $webpage = merge $webpage (dict "about" (dict "@id" $personID)) }}{{ end -}}
+{{- if $isArticle -}}
+  {{- $webpage = merge $webpage (dict "datePublished" (.PublishDate.Format $iso) "dateModified" (.Lastmod.Format $iso)) -}}
+  {{- with index $images 0 }}{{ $webpage = merge $webpage (dict "primaryImageOfPage" .) }}{{ end -}}
+{{- end -}}
+
+{{- /* BreadcrumbList: Home > section > page, following the content tree. */ -}}
+{{- $breadcrumb := false -}}
+{{- if not .IsHome -}}
+  {{- $crumbs := slice -}}
+  {{- range .Ancestors.Reverse -}}
+    {{- $name := cond .IsHome "Home" .LinkTitle -}}
+    {{- $crumbs = $crumbs | append (dict "@type" "ListItem" "position" (add (len $crumbs) 1) "name" $name "item" .Permalink) -}}
+  {{- end -}}
+  {{- $crumbs = $crumbs | append (dict "@type" "ListItem" "position" (add (len $crumbs) 1) "name" $title "item" .Permalink) -}}
+  {{- $breadcrumb = dict "@type" "BreadcrumbList" "@id" (print .Permalink "#breadcrumb") "itemListElement" $crumbs -}}
+  {{- $webpage = merge $webpage (dict "breadcrumb" (dict "@id" (print .Permalink "#breadcrumb"))) -}}
+{{- end -}}
+
+{{- /* The article itself. */ -}}
+{{- $article := false -}}
+{{- if $isArticle -}}
+  {{- $type := cond (eq .Section "snippets") "TechArticle" "BlogPosting" -}}
+  {{- with .Params.schema }}{{ with .type }}{{ $type = . }}{{ end }}{{ end -}}
+
+  {{- /* `author` in front matter (a name or a list of names) credits someone other than the site owner. */ -}}
+  {{- $authors := slice -}}
+  {{- $names := .Params.author | default $ownerName -}}
+  {{- if not (reflect.IsSlice $names) }}{{ $names = slice $names }}{{ end -}}
+  {{- range $names -}}
+    {{- if eq . $ownerName }}{{ $authors = $authors | append (dict "@id" $personID) }}
+    {{- else }}{{ $authors = $authors | append (dict "@type" "Person" "name" .) }}{{ end -}}
+  {{- end -}}
+
+  {{- $article = dict
+      "@type" $type
+      "@id" (print .Permalink "#article")
+      "url" .Permalink
+      "headline" $title
+      "datePublished" (.PublishDate.Format $iso)
+      "dateModified" (.Lastmod.Format $iso)
+      "author" (cond (eq (len $authors) 1) (index $authors 0) $authors)
+      "publisher" (dict "@id" $personID)
+      "isPartOf" (dict "@id" $pageID)
+      "mainEntityOfPage" (dict "@id" $pageID)
+      "inLanguage" $lang
+      "wordCount" .WordCount -}}
+  {{- with $description }}{{ $article = merge $article (dict "description" .) }}{{ end -}}
+  {{- with $images }}{{ $article = merge $article (dict "image" .) }}{{ end -}}
+  {{- with .Params.keywords | default .Params.tags }}{{ $article = merge $article (dict "keywords" .) }}{{ end -}}
+  {{- with .Params.categories }}{{ $article = merge $article (dict "articleSection" .) }}{{ end -}}
+{{- end -}}
+
+{{- $graph := slice $website $person $webpage -}}
+{{- with $breadcrumb }}{{ $graph = $graph | append . }}{{ end -}}
+{{- with $article }}{{ $graph = $graph | append . }}{{ end -}}
+<script type="application/ld+json">{{ dict "@context" "https://schema.org" "@graph" $graph | jsonify | safeJS }}</script>
 {{- end -}}
