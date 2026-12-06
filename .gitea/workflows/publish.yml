@@ -1,0 +1,118 @@
+# Publish: push to main (only a fast-forward merge of a reviewed PR can cause one) -> gate -> build ->
+# fast-forward push of main to GitHub -> GitHub's own deploy.yaml builds Pages -> verify https://justin.dev.
+#
+# Ships DISABLED: without repo variable BLOG_PUBLISH_ENABLED=true (and secret GITHUB_DEPLOY_KEY) it runs every check
+# as a dry run and reports, but pushes nothing. Enabling it is card A7.
+# Repo variables: BLOG_PUBLISH_ENABLED, BLOG_PUBLIC_IDENTITY. Repo secret GITHUB_DEPLOY_KEY is used by the push step only.
+# Runner files: /etc/gitea-runner/wiki-denylist.json, /etc/gitea-runner/blog-identifiers.json.
+name: publish
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  issues: write
+  pull-requests: write
+concurrency:
+  group: blog-publish
+  cancel-in-progress: false
+env:
+  GITHUB_REPO: justinschuldt/justin.dev
+  SITE_URL: https://justin.dev
+  BLOG_DENYLIST: /etc/gitea-runner/wiki-denylist.json
+  BLOG_IDENTIFIERS: /etc/gitea-runner/blog-identifiers.json
+  THEME_CACHE: /var/lib/gitea-runner/cache/blog-themes
+  GITEA_SERVER: ${{ gitea.server_url }}
+  GITEA_REPO: ${{ gitea.repository }}
+  SHA: ${{ gitea.sha }}
+  RUN_URL: ${{ gitea.server_url }}/${{ gitea.repository }}/actions/runs/${{ gitea.run_number }}
+
+jobs:
+  publish:
+    runs-on: ${{ vars.BLOG_CI_RUNNER_LABEL }}
+    timeout-minutes: 45
+    steps:
+      - name: checkout main and GitHub main
+        run: |
+          set -eu
+          echo "$SHA" | grep -Eq '^[0-9a-f]{40}$'
+          rm -rf src themes public gate-*.json state
+          mkdir state
+          git init -q src
+          git -C src -c http.extraHeader="Authorization: token ${{ gitea.token }}" fetch -q "${{ gitea.server_url }}/${{ gitea.repository }}.git" "$SHA"
+          git -C src checkout -q "$SHA"
+          git -C src fetch -q "https://github.com/$GITHUB_REPO.git" main
+          git -C src rev-parse FETCH_HEAD > state/github_main
+          echo "Gitea main $(git -C src rev-parse --short HEAD), GitHub main $(cut -c1-7 state/github_main)"
+      - name: fast-forward only
+        run: |
+          set -eu
+          gh=$(cat state/github_main)
+          if [ "$gh" = "$SHA" ] || git -C src merge-base --is-ancestor "$SHA" "$gh"; then
+            echo "GitHub main already contains $SHA: nothing to publish"; echo up-to-date > state/mode; exit 0
+          fi
+          git -C src merge-base --is-ancestor "$gh" "$SHA" || {
+            echo "REFUSED: GitHub main has commits that are not in Gitea main. Pull GitHub main into Gitea main first."; exit 1; }
+          echo publish > state/mode
+          git -C src log --format='  %h %s' "$gh..$SHA"
+      - name: leak gate (commits to publish, full tree)
+        env:
+          BLOG_PUBLIC_IDENTITY: ${{ vars.BLOG_PUBLIC_IDENTITY }}
+        run: |
+          set -eu
+          [ -n "$BLOG_PUBLIC_IDENTITY" ] || { echo "repo variable BLOG_PUBLIC_IDENTITY is not set"; exit 1; }
+          if [ "$(cat state/mode)" = publish ]; then
+            python3 src/.gitea/blog-ci/leak_gate.py commits src --base "$(cat state/github_main)" --head "$SHA" \
+              --identity "$BLOG_PUBLIC_IDENTITY" --report gate-commits.json
+          fi
+          python3 src/.gitea/blog-ci/leak_gate.py source src --allow-dir src/.gitea/leak-allow --report gate-source.json
+      - name: production build (Hugo sandbox)
+        run: |
+          set -eu
+          python3 src/.gitea/blog-ci/blogci.py theme --repo src --cache "$THEME_CACHE" --out themes
+          python3 src/.gitea/blog-ci/blogci.py build --src src --config src/hugo.yaml --themes themes --out public --base-url "$SITE_URL/"
+          python3 src/.gitea/blog-ci/blogci.py list --src src --config src/hugo.yaml --themes themes > state/pages.csv
+      - name: leak gate (built site)
+        run: python3 src/.gitea/blog-ci/leak_gate.py site public --allow-dir src/.gitea/leak-allow --report gate-site.json
+      - name: push main to GitHub
+        if: vars.BLOG_PUBLISH_ENABLED == 'true'
+        env:
+          DEPLOY_KEY: ${{ secrets.GITHUB_DEPLOY_KEY }}
+        run: |
+          set -eu
+          [ "$(cat state/mode)" = publish ] || { echo "nothing to push"; exit 0; }
+          [ -n "$DEPLOY_KEY" ] || { echo "secret GITHUB_DEPLOY_KEY is not set"; exit 1; }
+          umask 077
+          key="$(mktemp)"; trap 'rm -f "$key"' EXIT
+          printf '%s\n' "$DEPLOY_KEY" > "$key"
+          export GIT_SSH_COMMAND="ssh -F /dev/null -i $key -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$PWD/src/.gitea/blog-ci/github_known_hosts -o GlobalKnownHostsFile=/dev/null"
+          git -C src push "git@github.com:$GITHUB_REPO.git" "$SHA:refs/heads/main"
+          echo pushed > state/pushed
+      - name: wait for GitHub Pages and check the changed URLs
+        if: vars.BLOG_PUBLISH_ENABLED == 'true'
+        run: |
+          set -eu
+          [ -f state/pushed ] || { echo "nothing was pushed"; exit 0; }
+          python3 src/.gitea/blog-ci/blogci.py pages-wait --github-repo "$GITHUB_REPO" --sha "$SHA" > state/pages_run
+          python3 src/.gitea/blog-ci/blogci.py changed-urls --repo src --old "$(cat state/github_main)" --new "$SHA" \
+            --pages state/pages.csv --site "$SITE_URL" > state/urls.txt
+          cat state/urls.txt
+          python3 src/.gitea/blog-ci/blogci.py check-urls --file state/urls.txt --tag "$(echo "$SHA" | cut -c1-7)"
+      - name: report on the merged PR
+        if: always()
+        env:
+          GITEA_API_TOKEN: ${{ gitea.token }}
+          JOB_STATUS: ${{ job.status }}
+          ENABLED: ${{ vars.BLOG_PUBLISH_ENABLED }}
+        run: |
+          [ -f src/.gitea/blog-ci/blogci.py ] || exit 0
+          pr=$(python3 src/.gitea/blog-ci/blogci.py pr-for-commit --sha "$SHA")
+          [ -n "$pr" ] || { echo "no merged PR for $SHA (direct push or dispatch): no comment"; exit 0; }
+          st=fail; [ "$JOB_STATUS" = success ] && st=ok
+          mode=$(cat state/mode 2>/dev/null || echo unknown)
+          if [ "$ENABLED" != true ]; then note="Dry run: publishing is disabled (BLOG_PUBLISH_ENABLED is not true). Nothing was pushed to GitHub."
+          elif [ -f state/pushed ]; then note="Pushed to GitHub main. Pages run: $(cat state/pages_run 2>/dev/null || echo unknown)."
+          else note="Mode: $mode. Nothing was pushed to GitHub."; fi
+          python3 src/.gitea/blog-ci/blogci.py comment --pr "$pr" --kind publish --status "$st" --url "$SITE_URL/" \
+            --run-url "$RUN_URL" --commit "$SHA" --note "$note" --reports gate-commits.json gate-source.json gate-site.json

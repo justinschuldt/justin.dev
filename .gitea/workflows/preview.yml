@@ -1,0 +1,130 @@
+# Preview per pull request: https://pr-<n>.<BLOG_PREVIEW_ZONE>/ (LAN only).
+#
+# Trigger pull_request_target: Gitea runs THIS file, the gate scripts, hugo.yaml and the theme pin from the BASE
+# branch (main). From the PR head only the content is used (content/, layouts/, static/, assets/, data/, i18n/,
+# archetypes/, .gitea/leak-allow/). Fork PRs get a read-only job token. No secret is in the build step's environment.
+# Never interpolate PR-controlled text (title, branch, body) into run: lines; only the PR number and SHAs are used.
+#
+# Repo variables: BLOG_PREVIEW_ZONE, BLOG_S3_ENDPOINT, BLOG_S3_BUCKET, BLOG_PUBLIC_IDENTITY.
+# Repo secrets:   BLOG_S3_KEY_ID / BLOG_S3_SECRET (upload + cleanup steps only), BLOG_CI_TOKEN (comment step only).
+# Runner files:   /etc/gitea-runner/wiki-denylist.json (salted hashes of private values),
+#                 /etc/gitea-runner/blog-identifiers.json (private identifiers for the lint).
+# Required status checks on main: "preview / preview (pull_request_target)", "preview / merge-check (pull_request_target)".
+name: preview
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened, closed]
+permissions:
+  contents: read
+concurrency:
+  group: blog-preview-${{ gitea.event.pull_request.number }}
+  cancel-in-progress: true
+env:
+  PR: ${{ gitea.event.pull_request.number }}
+  HEAD_SHA: ${{ gitea.event.pull_request.head.sha }}
+  BASE_SHA: ${{ gitea.event.pull_request.base.sha }}
+  BLOG_DENYLIST: /etc/gitea-runner/wiki-denylist.json
+  BLOG_IDENTIFIERS: /etc/gitea-runner/blog-identifiers.json
+  THEME_CACHE: /var/lib/gitea-runner/cache/blog-themes
+  GITEA_SERVER: ${{ gitea.server_url }}
+  GITEA_REPO: ${{ gitea.repository }}
+  RUN_URL: ${{ gitea.server_url }}/${{ gitea.repository }}/actions/runs/${{ gitea.run_number }}
+
+jobs:
+  preview:
+    if: gitea.event.action != 'closed'
+    runs-on: ${{ vars.BLOG_CI_RUNNER_LABEL }}
+    timeout-minutes: 20
+    steps:
+      - name: checkout base (trusted) and PR head (content only)
+        run: |
+          set -eu
+          case "$PR" in ''|*[!0-9]*) echo "bad PR number"; exit 1;; esac
+          echo "$HEAD_SHA $BASE_SHA" | grep -Eq '^[0-9a-f]{40} [0-9a-f]{40}$'
+          rm -rf base src themes public gate-*.json pipeline.json
+          url="${{ gitea.server_url }}/${{ gitea.repository }}.git"
+          git init -q base && git -C base -c http.extraHeader="Authorization: token ${{ gitea.token }}" fetch -q "$url" "$BASE_SHA"
+          git -C base checkout -q FETCH_HEAD
+          git init -q src && git -C src -c http.extraHeader="Authorization: token ${{ gitea.token }}" fetch -q "$url" "$BASE_SHA" "$HEAD_SHA"
+          git -C src checkout -q "$HEAD_SHA"
+          test "$(git -C src rev-parse HEAD)" = "$HEAD_SHA"
+          git -C src log -1 --format='PR head %h (%an)'
+          python3 base/.gitea/blog-ci/blogci.py pipeline-files --repo src --base "$BASE_SHA" --head "$HEAD_SHA" > pipeline.json
+          cat pipeline.json
+      - name: leak gate (source tree)
+        run: python3 base/.gitea/blog-ci/leak_gate.py source src --allow-dir src/.gitea/leak-allow --report gate-source.json
+      - name: build (Hugo sandbox, base config and theme, drafts + future)
+        run: |
+          set -eu
+          python3 base/.gitea/blog-ci/blogci.py theme --repo base --cache "$THEME_CACHE" --out themes
+          python3 base/.gitea/blog-ci/blogci.py build --src src --config base/hugo.yaml --themes themes --out public \
+            --base-url "https://pr-$PR.${{ vars.BLOG_PREVIEW_ZONE }}/" --drafts
+      - name: leak gate (built site)
+        run: |
+          python3 base/.gitea/blog-ci/leak_gate.py site public --ignore-host "pr-$PR.${{ vars.BLOG_PREVIEW_ZONE }}" \
+            --allow-dir src/.gitea/leak-allow --report gate-site.json
+      - name: upload preview
+        env:
+          S3_ENDPOINT: ${{ vars.BLOG_S3_ENDPOINT }}
+          S3_BUCKET: ${{ vars.BLOG_S3_BUCKET }}
+          S3_REGION: garage
+          S3_ACCESS_KEY: ${{ secrets.BLOG_S3_KEY_ID }}
+          S3_SECRET_KEY: ${{ secrets.BLOG_S3_SECRET }}
+        run: python3 base/.gitea/blog-ci/blogci.py s3-sync --dir public --prefix "pr-$PR/"
+      - name: PR comment
+        if: always()
+        env:
+          GITEA_API_TOKEN: ${{ secrets.BLOG_CI_TOKEN }}
+          JOB_STATUS: ${{ job.status }}
+        run: |
+          st=fail; [ "$JOB_STATUS" = success ] && st=ok
+          note="Gate or build failed: nothing was uploaded for this commit (an earlier passing version may still be served)."
+          [ "$st" = ok ] && note="Built from the PR head with main's hugo.yaml, theme pin and gate. Drafts and future posts included."
+          [ -f base/.gitea/blog-ci/blogci.py ] || exit 0
+          python3 base/.gitea/blog-ci/blogci.py comment --pr "$PR" --kind preview --status "$st" \
+            --url "https://pr-$PR.${{ vars.BLOG_PREVIEW_ZONE }}/" --run-url "$RUN_URL" --commit "$HEAD_SHA" \
+            --note "$note" --reports gate-source.json gate-site.json --pipeline pipeline.json
+
+  merge-check:
+    # Merge = publish: the single fast-forward commit to main is pushed to GitHub as is, so it must already
+    # carry the public identity (author AND committer) and pass the gate in its message.
+    if: gitea.event.action != 'closed'
+    runs-on: ${{ vars.BLOG_CI_RUNNER_LABEL }}
+    timeout-minutes: 10
+    steps:
+      - name: checkout
+        run: |
+          set -eu
+          echo "$HEAD_SHA $BASE_SHA" | grep -Eq '^[0-9a-f]{40} [0-9a-f]{40}$'
+          rm -rf base src
+          url="${{ gitea.server_url }}/${{ gitea.repository }}.git"
+          git init -q base && git -C base -c http.extraHeader="Authorization: token ${{ gitea.token }}" fetch -q "$url" "$BASE_SHA"
+          git -C base checkout -q FETCH_HEAD
+          git init -q src && git -C src -c http.extraHeader="Authorization: token ${{ gitea.token }}" fetch -q "$url" "$BASE_SHA" "$HEAD_SHA"
+      - name: one commit, public identity, clean message, fast-forward
+        env:
+          BLOG_PUBLIC_IDENTITY: ${{ vars.BLOG_PUBLIC_IDENTITY }}
+        run: |
+          [ -n "$BLOG_PUBLIC_IDENTITY" ] || { echo "repo variable BLOG_PUBLIC_IDENTITY is not set"; exit 1; }
+          python3 base/.gitea/blog-ci/leak_gate.py commits src --base "$BASE_SHA" --head "$HEAD_SHA" \
+            --identity "$BLOG_PUBLIC_IDENTITY" --max 1
+
+  cleanup:
+    if: gitea.event.action == 'closed'
+    runs-on: ${{ vars.BLOG_CI_RUNNER_LABEL }}
+    timeout-minutes: 10
+    steps:
+      - name: delete the preview
+        env:
+          S3_ENDPOINT: ${{ vars.BLOG_S3_ENDPOINT }}
+          S3_BUCKET: ${{ vars.BLOG_S3_BUCKET }}
+          S3_REGION: garage
+          S3_ACCESS_KEY: ${{ secrets.BLOG_S3_KEY_ID }}
+          S3_SECRET_KEY: ${{ secrets.BLOG_S3_SECRET }}
+        run: |
+          set -eu
+          case "$PR" in ''|*[!0-9]*) echo "bad PR number"; exit 1;; esac
+          rm -rf base
+          git init -q base && git -C base -c http.extraHeader="Authorization: token ${{ gitea.token }}" fetch -q --depth 1 "${{ gitea.server_url }}/${{ gitea.repository }}.git" "$BASE_SHA"
+          git -C base checkout -q FETCH_HEAD
+          python3 base/.gitea/blog-ci/blogci.py s3-delete --prefix "pr-$PR/"
