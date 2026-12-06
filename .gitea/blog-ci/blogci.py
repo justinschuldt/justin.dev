@@ -69,7 +69,9 @@ def cmd_theme(a):
     sha, name = ls[2], os.path.basename(m["path"])
     cdir = os.path.join(a.cache, sha)
     if not os.path.isfile(os.path.join(cdir, ".blogci-ok")):
-        tmp = tempfile.mkdtemp(prefix="theme-", dir=a.cache if os.path.isdir(a.cache) else None)
+        # The temp dir must be on the cache's filesystem: os.rename below cannot cross devices.
+        os.makedirs(a.cache, exist_ok=True)
+        tmp = tempfile.mkdtemp(prefix="theme-", dir=a.cache)
         run(["git", "init", "-q", tmp])
         run(["git", "-C", tmp, "fetch", "-q", "--depth", "1", m["url"], sha])
         run(["git", "-C", tmp, "checkout", "-q", "FETCH_HEAD"])
@@ -77,7 +79,6 @@ def cmd_theme(a):
             die("theme checkout does not match the pinned commit")
         shutil.rmtree(os.path.join(tmp, ".git"))
         open(os.path.join(tmp, ".blogci-ok"), "w").write(sha + "\n")
-        os.makedirs(a.cache, exist_ok=True)
         if os.path.exists(cdir):
             shutil.rmtree(cdir)
         os.rename(tmp, cdir)
@@ -108,31 +109,37 @@ def hugo_args(a, work):
 
 def cmd_build(a):
     work = tempfile.mkdtemp(prefix="hugo-")
-    out = os.path.abspath(a.out)
-    if os.path.exists(out):
-        shutil.rmtree(out)
-    args = hugo_args(a, work) + ["--destination", out, "--baseURL", a.base_url, "--gc", "--minify", "--cleanDestinationDir"]
-    if a.drafts:
-        args += ["--buildDrafts", "--buildFuture"]
-    p = subprocess.run(args, env=hugo_env(work), capture_output=True, text=True)
-    print((p.stdout or "")[-4000:])
-    if p.returncode:
-        print((p.stderr or "")[-4000:])
-        die(f"hugo exit {p.returncode}")
-    if not os.path.isfile(os.path.join(out, "index.html")):
-        die("hugo produced no index.html")
-    n = sum(len(f) for _, _, f in os.walk(out))
-    log(f"built {n} files into {a.out} (baseURL {a.base_url}{', drafts+future' if a.drafts else ''})")
+    try:
+        out = os.path.abspath(a.out)
+        if os.path.exists(out):
+            shutil.rmtree(out)
+        args = hugo_args(a, work) + ["--destination", out, "--baseURL", a.base_url, "--gc", "--minify", "--cleanDestinationDir"]
+        if a.drafts:
+            args += ["--buildDrafts", "--buildFuture"]
+        p = subprocess.run(args, env=hugo_env(work), capture_output=True, text=True)
+        print((p.stdout or "")[-4000:])
+        if p.returncode:
+            print((p.stderr or "")[-4000:])
+            die(f"hugo exit {p.returncode}")
+        if not os.path.isfile(os.path.join(out, "index.html")):
+            die("hugo produced no index.html")
+        n = sum(len(f) for _, _, f in os.walk(out))
+        log(f"built {n} files into {a.out} (baseURL {a.base_url}{', drafts+future' if a.drafts else ''})")
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
 
 
 def cmd_list(a):
     work = tempfile.mkdtemp(prefix="hugo-")
-    p = subprocess.run(hugo_args(a, work)[:1] + ["list", "published"] + hugo_args(a, work)[1:], env=hugo_env(work),
-                       capture_output=True, text=True)
-    if p.returncode:
-        print((p.stderr or "")[-2000:])
-        die(f"hugo list exit {p.returncode}")
-    sys.stdout.write(p.stdout)
+    try:
+        p = subprocess.run(hugo_args(a, work)[:1] + ["list", "published"] + hugo_args(a, work)[1:], env=hugo_env(work),
+                           capture_output=True, text=True)
+        if p.returncode:
+            print((p.stderr or "")[-2000:])
+            die(f"hugo list exit {p.returncode}")
+        sys.stdout.write(p.stdout)
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
 
 
 # ---------------------------------------------------------------- S3 (SigV4, path-style; same code as the wiki publish)
@@ -320,27 +327,29 @@ def cmd_comment(a):
         body += ["", "**Gate allowlist changes**"]
         body += [f"- `{n}`" for n in pf.get("allowlist", [])] or ["- none"]
     text = "\n".join(body)
-    st, me = gitea("GET", "/user")
-    if st != 200:
-        log(f"token check HTTP {st}: PR comment skipped")
-        return
-    existing = None
-    page = 1
+    # Find our earlier comment by its marker. No GET /user, so a token with only the issue scope is enough. A comment
+    # by someone else that copies the marker cannot be edited with this token: the PATCH is refused and a new comment
+    # is posted. With a token configured, a comment that cannot be written fails the step: the reviewer relies on it.
+    mine, seen, page = [], set(), 1
     while page < 20:
         st, cs = gitea("GET", f"/repos/{repo}/issues/{a.pr}/comments?page={page}&limit=50")
-        if st != 200 or not cs:
+        if st != 200:
+            die(f"PR comment failed: listing comments returned HTTP {st}")
+        new = [c for c in cs or [] if c["id"] not in seen]
+        if not new:
             break
-        for c in cs:
-            if c.get("user", {}).get("login") == me.get("login") and mark in (c.get("body") or ""):
-                existing = c["id"]
+        seen.update(c["id"] for c in new)
+        mine += [c["id"] for c in new if mark in (c.get("body") or "")]
         page += 1
-    if existing:
-        st, _ = gitea("PATCH", f"/repos/{repo}/issues/comments/{existing}", {"body": text})
-    else:
-        st, _ = gitea("POST", f"/repos/{repo}/issues/{a.pr}/comments", {"body": text})
-    log(f"PR #{a.pr} comment {'updated' if existing else 'created'}: HTTP {st}")
-    if st not in (200, 201):
-        die("PR comment failed", 0)
+    for cid in reversed(mine):
+        st, _ = gitea("PATCH", f"/repos/{repo}/issues/comments/{cid}", {"body": text})
+        if st == 200:
+            log(f"PR #{a.pr} comment updated")
+            return
+    st, _ = gitea("POST", f"/repos/{repo}/issues/{a.pr}/comments", {"body": text})
+    if st != 201:
+        die(f"PR comment failed: HTTP {st}")
+    log(f"PR #{a.pr} comment created")
 
 
 def cmd_pr_for_commit(a):
