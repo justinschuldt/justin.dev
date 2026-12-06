@@ -17,7 +17,10 @@ scope content/posts/<post-slug>.md
 - `scope` lines are glob patterns on repository paths. Entries apply to source files matching a scope. On the
   built site they apply everywhere (list pages, RSS and search index repeat the text).
 - `<rule>` is the rule name the gate printed, e.g. `email`, `private-ip`, `mac-address`, `coordinates`, `serial`,
-  `internal-domain`, `hostname`, `room-name`, `name`. Matching is case-insensitive on the exact text.
+  `internal-domain`, `hostname`, `room-name`, `name`. Matching is case-insensitive on the exact text; `-`, `_`
+  and a space count as the same character. A finding in a file or directory name shows as `<rule> (path)`; the
+  entry uses the plain rule name.
 - Only identifier rules (layer 3) can be allowlisted. Never: private values (layer 1), keys/tokens/passwords
-  (layer 2), photo GPS/device/location metadata (layer 4), anything near the home location, commit messages.
+  (layer 2), photo GPS/device/location metadata (layer 4), the public address (`public-ip`), anything near the
+  home location, commit messages, or `unreadable-file` (convert the file to text or an accepted kind instead).
 - Prefer a placeholder in the post over an exception (`192.0.2.10`, `example.com`, `Node A`).

@@ -18,7 +18,13 @@ values to block come as salted sha256 hashes (env BLOG_DENYLIST). Neither file i
 Layers: 1 hashed denylist (private values), 2 secret patterns (keys, tokens, ESPHome/Wi-Fi secrets),
 3 identifiers (private addresses, MACs, e-mail, coordinates, serials + the runner's identifier list),
 4 media metadata (GPS, camera/device, location tags; text metadata also goes through layers 1-3).
-Only layer-3 findings can be allowlisted, per post, in .gitea/leak-allow/*.txt (see README there).
+File and directory names go through layers 1-3 too (rules show as "<rule> (path)").
+A file that is not UTF-8 text must have an extension on the accepted list (BINARY_OK: the image/video kinds that
+layer 4 reads, binary STL models, icons); anything else is the finding `unreadable-file`: the gate cannot read it,
+so it must not pass unseen. Accepted binary files get no content check beyond layer 4: a person looks at them.
+Listed names match whether their parts are joined by '-', '_' or a space (Home Assistant entity ids).
+Only layer-3 findings can be allowlisted, per post, in .gitea/leak-allow/*.txt (see README there); never the
+public address (rule public-ip) or anything near the home location.
 Exit 0 = clean, 1 = findings, 2 = the gate could not run (missing denylist/identifiers/exiftool): fail closed.
 Output never contains a matched value: findings show rule, file, line and an excerpt with the match masked.
 Stdlib only.
@@ -30,6 +36,11 @@ WARN_FILE = 3 * 1024 * 1024
 THEME_PATH = "themes/PaperMod"   # the only submodule allowed (pinned theme)
 MEDIA = (".jpg", ".jpeg", ".png", ".webp", ".gif", ".tif", ".tiff", ".heic", ".heif", ".avif", ".dng",
          ".mp4", ".mov", ".m4v", ".pdf")
+# Non-text kinds that may pass: the image/video kinds above (layer 4 checks their metadata), binary STL models
+# (accepted as is) and icons (the site's favicon). PDF is not on it: its text cannot be read here. Every other
+# file that is not UTF-8 text fails as `unreadable-file`. Extend this list only in a reviewed PR.
+BINARY_OK = tuple(x for x in MEDIA if x != ".pdf") + (".stl", ".ico")
+NOT_ALLOWABLE = ("home-location", "public-ip")
 SEP = re.compile(r"[\s\"'`<>()\[\]{},;|&]+")   # same tokenizer as the wiki's secret gate
 MAXTOK = 4096
 F = re.IGNORECASE
@@ -96,8 +107,23 @@ def line_at(text, pos):
     return a, text[a:b if b >= 0 else len(text)]
 
 
-def is_text(data):
-    return b"\0" not in data[:8192]
+def as_text(data):
+    """The file's text if it is UTF-8 without NUL bytes (BOM allowed), else None."""
+    if b"\0" in data:
+        return None
+    try:
+        return data.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        return None
+
+
+def term_pattern(v):
+    """A listed name whose parts are joined by '-', '_' or a space matches with any of the three."""
+    return "[-_ ]".join(re.escape(p) for p in re.split(r"[-_ ]", v))
+
+
+def norm_term(s):
+    return re.sub(r"[-_ ]", "-", s.lower())
 
 
 # ---------------------------------------------------------------- layer 1: hashed denylist
@@ -232,7 +258,7 @@ class Identifiers:
             if len(v) >= 3:
                 key = (t.get("rule", "identifier"), bool(t.get("case")), t.get("level", "fail"))
                 by_rule.setdefault(key, set()).add(v)
-        self.rx_terms = [(rule, level, re.compile(r"(?<![A-Za-z0-9])(" + "|".join(re.escape(v) for v in
+        self.rx_terms = [(rule, level, re.compile(r"(?<![A-Za-z0-9])(" + "|".join(term_pattern(v) for v in
                           sorted(vals, key=len, reverse=True)) + r")(?![A-Za-z0-9])", 0 if case else F))
                          for (rule, case, level), vals in sorted(by_rule.items())]
         self.count = len(self.domains) + sum(len(v) for v in by_rule.values()) + (1 if self.home else 0)
@@ -272,7 +298,7 @@ def scan_l3(text, path, rep, ids, where=""):
                 rep.warn(f"{rule}{where} {path}:{line_of(text, m.start(1))} "
                          f"{mask(ln, m.start(1) - a, m.end(1) - a, rule)} (redact unless intended)")
             else:
-                hit(rule, m)
+                hit(rule, m, allowable=rule not in NOT_ALLOWABLE)
     if ids.home:   # anything near home, even at low precision, is never allowlisted
         hl, ho, r = float(ids.home["lat"]), float(ids.home["lon"]), float(ids.home.get("radius_deg", 0.5))
         for m in RX_NUMPAIR.finditer(text):
@@ -309,7 +335,7 @@ class Allowlist:
             if not scopes:
                 rep.warn(f"allowlist {fn}: no 'scope' line, entries apply to the built site only")
             for k, v in items:
-                if k in ("home-location",) or not k.replace("-", "").isalnum():
+                if k in NOT_ALLOWABLE or not k.replace("-", "").isalnum():
                     rep.warn(f"allowlist {fn}: rule {k!r} cannot be allowlisted, entry ignored")
                     continue
                 self.entries.append((k, v, scopes, fn))
@@ -317,7 +343,7 @@ class Allowlist:
     def permits(self, rule, value, path, sitewide):
         base_rule = rule.split(" ")[0]
         for k, v, scopes, fn in self.entries:
-            if k != base_rule or v != value.lower():
+            if k != base_rule or norm_term(v) != norm_term(value):
                 continue
             if sitewide or any(fnmatch.fnmatch(path, s) for s in scopes) or path == ".gitea/leak-allow/" + fn:
                 return True   # an allowlist file may contain its own (layer-3) entries
@@ -383,8 +409,29 @@ def scan_media(files, root, rep, dl, ids):
 
 
 # ---------------------------------------------------------------- scanning a set of files
+def scan_paths(paths, rep, dl, ids, ignore_host=None):
+    """File and directory names are public too: each name once, through layers 1-3, shown with its full path."""
+    for p in sorted(set(paths)):
+        name = p.rstrip("/").rsplit("/", 1)[-1]
+        if ignore_host:
+            name = re.sub(re.escape(ignore_host), "preview-host.invalid", name, flags=F)
+        for h8, L in sorted(dl.scan(name)):
+            rep.add(1, "denylist (path)", p, 0, f"hashed private value {h8} (len={L})")
+        scan_l2(name, p, rep, " (path)")
+        scan_l3(name, p, rep, ids, " (path)")
+    rep.stats["paths"] = len(set(paths))
+
+
+def with_dirs(files):
+    out = set(files)
+    for f in files:
+        parts = f.split("/")
+        out.update("/".join(parts[:i]) for i in range(1, len(parts)))
+    return out
+
+
 def scan_files(root, files, rep, dl, ids, ignore_host=None):
-    media, ntext = [], 0
+    media, ntext, nbin = [], 0, 0
     for f in files:
         p = os.path.join(root, f)
         try:
@@ -400,9 +447,13 @@ def scan_files(root, files, rep, dl, ids, ignore_host=None):
         if f.lower().endswith(MEDIA):
             media.append(f)
         data = open(p, "rb").read()
-        if not is_text(data):
+        text = as_text(data)
+        if text is None:
+            nbin += 1
+            if not f.lower().endswith(BINARY_OK):
+                rep.add(0, "unreadable-file", f, 0, "not UTF-8 text and not an accepted file kind "
+                        f"({' '.join(BINARY_OK)}): the gate cannot read it. Use text or an accepted kind.")
             continue
-        text = data.decode("utf-8", errors="ignore")
         if ignore_host:
             text = re.sub(re.escape(ignore_host), "preview-host.invalid", text, flags=F)
         ntext += 1
@@ -411,7 +462,7 @@ def scan_files(root, files, rep, dl, ids, ignore_host=None):
         scan_l2(text, f, rep)
         scan_l3(text, f, rep, ids)
     scan_media(media, root, rep, dl, ids)
-    rep.stats.update({"files": len(files), "text_files": ntext, "media_files": len(media),
+    rep.stats.update({"files": len(files), "text_files": ntext, "media_files": len(media), "binary_files": nbin,
                       "denylist_values": dl.count, "identifiers": ids.count})
 
 
@@ -459,6 +510,7 @@ def cmd_source(a):
     allow = Allowlist(a.allow_dir, rep)
     files = tree_checks(a.repo, rep)
     scan_files(a.repo, files, rep, dl, ids)
+    scan_paths(with_dirs(files), rep, dl, ids)
     rep.apply_allowlist(allow, sitewide=False)
     rep.stats["allowlist_files"] = len(allow.files)
     return rep.dump(a.report)
@@ -468,16 +520,18 @@ def cmd_site(a):
     rep = Report("site")
     dl, ids = Denylist(os.environ.get("BLOG_DENYLIST")), Identifiers(os.environ.get("BLOG_IDENTIFIERS"))
     allow = Allowlist(a.allow_dir, rep)
-    files = []
+    files, dirs = [], []
     for dp, dns, fns in os.walk(a.public):
         for n in dns + fns:
             p = os.path.join(dp, n)
             if os.path.islink(p):
                 rep.add(0, "symlink", os.path.relpath(p, a.public), 0, "symlink in the built site")
         files += [os.path.relpath(os.path.join(dp, n), a.public) for n in fns]
+        dirs += [os.path.relpath(os.path.join(dp, n), a.public) for n in dns]
     if "index.html" not in files:
         rep.add(0, "no-index", "index.html", 0, "built site has no index.html")
     scan_files(a.public, sorted(files), rep, dl, ids, a.ignore_host)
+    scan_paths(with_dirs(files) | set(dirs), rep, dl, ids, a.ignore_host)
     rep.apply_allowlist(allow, sitewide=True)
     return rep.dump(a.report)
 
