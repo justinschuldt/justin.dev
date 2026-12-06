@@ -34,6 +34,7 @@ the item's name as the link text.
 | `series` | no | Name shared by posts that belong together. | Series pages. |
 | `lastmod` | when edited | Date of the last meaningful change. | `dateModified`; "Updated" in the Markdown copy. |
 | `cover.image` | no | A photo or screenshot of the thing itself. File next to the post with `relative: true`, or a path under `/static`. Set `cover.alt`. | Image at the top of the post, link previews, structured data. |
+| `images` | no | The post's key photos, in order of importance: file names next to the post, or paths under `/static`. See Images. | Structured data (`image`, with dimensions); link previews when there is no cover. |
 | `uses` | when applicable | See below. | "Uses" box at the top of the post, structured data, Markdown copy. |
 | `author` | guest posts | Name, or a list of names. | Byline; `author`. |
 | `schema.type` | no | A schema.org type to override the default. | `@type` of the post. Default: `BlogPosting`; `TechArticle` under `/snippets/` or when `uses` is set. |
@@ -75,6 +76,69 @@ All kinds accept `url`, `note` and `primary`. Mark the one or two items the post
 rest are recorded as mentioned.
 
 The box is generated from this list, so the items do not need a separate parts list in the body.
+
+## Images
+
+Keep a post's images in a folder with the post (a page bundle), so they travel together:
+
+```
+content/posts/scd41-desk-monitor/
+  index.md
+  cover.jpg
+  scd41-qtpy-wiring.jpg
+  scd41-enclosure-assembled.jpg
+  enclosure-lid-printables.png
+```
+
+**Files**
+
+- Name the file for what it shows, using the same names as the text and `uses`
+  (`scd41-qtpy-wiring.jpg`, not `IMG_4032.jpg`).
+- Resize to what the page needs (about 1600 px on the long side) and keep each file well under 1 MB.
+- Remove location and device metadata from photos before adding them.
+- Use JPEG for photos, PNG for screenshots, diagrams and renders with text.
+
+**In the body**
+
+- Every image has alt text that states what is in the picture, naming the parts as they are named elsewhere
+  in the post: `![Adafruit SCD-41 wired to a QT Py ESP32-S3 over STEMMA QT](scd41-qtpy-wiring.jpg)`.
+- Put each image directly after the paragraph or step it illustrates.
+- Use the `figure` shortcode when the image needs a visible caption or should link somewhere, such as a
+  render of a printed part linking to its model page:
+
+  ```
+  {{< figure src="enclosure-lid-printables.png"
+             alt="Render of the snap-fit lid for the SCD-41 desk monitor enclosure"
+             caption="Enclosure lid, printed in PETG without supports. Model on Printables."
+             link="https://www.printables.com/model/0000000" >}}
+  ```
+
+**In front matter**
+
+- `cover.image` is the one picture that represents the post: the finished, assembled thing. Set `cover.alt`.
+- `images` lists the other key photos (assembly, wiring, the printed enclosure). Three to five is enough;
+  not every screenshot belongs here.
+- Anything pictured that has its own page goes in `uses` under the same name the alt text and captions use:
+  each part as `hardware`, the 3D model as a `link` to its Printables page, the firmware as a `repo`.
+
+```yaml
+cover:
+  image: cover.jpg
+  relative: true
+  alt: "SCD-41 desk CO2 monitor in its printed enclosure"
+images:
+  - scd41-qtpy-wiring.jpg
+  - scd41-enclosure-assembled.jpg
+uses:
+  - kind: hardware
+    name: Adafruit SCD-41 CO2 Sensor
+    url: https://www.adafruit.com/product/1234
+    primary: true
+  - kind: link
+    name: SCD-41 desk monitor enclosure (3D model)
+    url: https://www.printables.com/model/0000000
+    note: lid and base, PETG, no supports
+```
 
 ## Body
 
