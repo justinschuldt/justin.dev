@@ -1,0 +1,15 @@
+{{- /* {{< photo "file.jpg" >}} places an image listed under `photos` in the post's front matter, taking its
+       alt text, caption and link from that entry. */ -}}
+{{- $src := .Get 0 -}}
+{{- $match := where (partial "_funcs/photos.html" .Page) "src" $src -}}
+{{- if not $match -}}
+  {{- errorf "photo shortcode: %q is not listed under `photos` in the front matter (%s)" $src .Position -}}
+{{- else -}}
+{{- $p := index $match 0 -}}
+<figure class="post-photo">
+  {{- with $p.link }}<a href="{{ . }}">{{ end -}}
+  <img loading="lazy" src="{{ $p.relurl }}" alt="{{ $p.alt | default $p.caption }}"{{ with $p.width }} width="{{ . }}" height="{{ $p.height }}"{{ end }}>
+  {{- with $p.link }}</a>{{ end -}}
+  {{- with $p.caption }}<figcaption><p>{{ . }}</p></figcaption>{{ end -}}
+</figure>
+{{- end -}}

@@ -1,0 +1,45 @@
+{{- /* Returns the post's own images as a clean list: the cover first, then `photos` (entries with src, alt,
+       caption, shows, link), then plain file names under the theme's `images` key. Each item carries its
+       absolute and relative URL and, for bundled files, pixel dimensions. Shared by the photo shortcode, the
+       JSON-LD and the Markdown copy. See authoring.md for the fields.
+       The site-wide fallback image (the headshot) is deliberately left out: it is not a picture of the post. */ -}}
+{{- $page := . -}}
+{{- $raw := slice -}}
+{{- with .Params.cover -}}
+  {{- if and (reflect.IsMap .) .image -}}
+    {{- $raw = $raw | append (dict "src" .image "alt" .alt "caption" .caption "shows" .shows "cover" true) -}}
+  {{- end -}}
+{{- end -}}
+{{- range $e := .Params.photos -}}
+  {{- if reflect.IsMap $e -}}
+    {{- with $e.src }}{{ $raw = $raw | append (dict "src" . "alt" $e.alt "caption" $e.caption "shows" $e.shows "link" $e.link) }}{{ end -}}
+  {{- else -}}
+    {{- $raw = $raw | append (dict "src" .) -}}
+  {{- end -}}
+{{- end -}}
+{{- range .Params.images }}{{ if not (reflect.IsMap .) }}{{ $raw = $raw | append (dict "src" .) }}{{ end }}{{ end -}}
+
+{{- $out := slice -}}
+{{- $seen := slice -}}
+{{- range $r := $raw -}}
+  {{- $src := string $r.src -}}
+  {{- if not (in $seen $src) -}}
+    {{- $seen = $seen | append $src -}}
+    {{- $shows := $r.shows | default slice -}}
+    {{- if not (reflect.IsSlice $shows) }}{{ $shows = slice $shows }}{{ end -}}
+    {{- $item := dict "src" $src "url" (absURL $src) "relurl" (relURL $src)
+        "alt" (string ($r.alt | default "")) "caption" (string ($r.caption | default ""))
+        "link" (string ($r.link | default "")) "shows" $shows "cover" (eq $r.cover true) -}}
+    {{- with $page.Resources.GetMatch $src -}}
+      {{- $item = merge $item (dict "url" .Permalink "relurl" .RelPermalink) -}}
+      {{- if in (slice "jpeg" "png" "webp" "gif") .MediaType.SubType }}{{ $item = merge $item (dict "width" .Width "height" .Height) }}{{ end -}}
+    {{- end -}}
+    {{- $out = $out | append $item -}}
+  {{- end -}}
+{{- end -}}
+{{- if not $out -}}
+  {{- with (.Resources.ByType "image").GetMatch "{*feature*,*cover*,*thumbnail*}" -}}
+    {{- $out = $out | append (dict "src" .Name "url" .Permalink "relurl" .RelPermalink "alt" "" "caption" "" "link" "" "shows" slice "cover" false "width" .Width "height" .Height) -}}
+  {{- end -}}
+{{- end -}}
+{{- return $out -}}

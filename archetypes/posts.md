@@ -2,21 +2,32 @@
 title: "{{ replace .File.ContentBaseName "-" " " | title }}"
 date: {{ .Date }}
 draft: true
-# One or two sentences saying what the post is about. Search engines show it as the result snippet; it is also
-# the link-preview text, the JSON-LD description and the line in /llms.txt. Left empty, the opening of the
-# post is used instead.
-description: ""
-tags: []        # JSON-LD keywords, article:tag
-categories: []  # JSON-LD articleSection
+# Field reference: authoring.md
+description: ""  # one or two sentences with the exact names of what the post covers
+tags: []
+categories: []
 series: []
-# lastmod: 2026-01-31    # set after a meaningful edit; becomes dateModified (defaults to date)
+# lastmod: 2026-01-31
 # cover:
-#   image: cover.jpg     # the post's image for search results and link previews. Either a file next to the
-#   relative: true       # post (page bundle, keep `relative: true`) or a path under /static (drop `relative`).
+#   image: cover.jpg
+#   relative: true
 #   alt: ""
-# schema:
-#   type: TechArticle    # schema.org type; default is BlogPosting (TechArticle under /snippets/)
-# author: "Someone Else" # only for guest posts; default is the site owner
+# photos:                   # placed in the body with the photo shortcode
+#   - src: ""
+#     alt: ""
+#     caption: ""
+#     shows: ""             # name of a `uses` entry, or a list of names
+# uses:
+#   - kind: hardware        # hardware | software | repo | model | link
+#     name: ""
+#     brand: ""
+#     sku: ""
+#     url: ""
+#     primary: true
+#   - kind: software
+#     name: ""
+#     version: ""
+#     url: ""
 ShowToc: true
 TocOpen: false
 ---
