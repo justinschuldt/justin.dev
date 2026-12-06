@@ -1,0 +1,33 @@
+/* "Uses" box on posts (layouts/partials/uses.html); matches the theme's table-of-contents box. */
+.post-uses {
+    margin-bottom: var(--content-gap);
+    border: 1px solid var(--border);
+    background: var(--code-bg);
+    border-radius: var(--radius);
+    padding: 0.6em 1.2em 0.9em;
+    font-size: 0.9em;
+    color: var(--content);
+}
+
+[data-theme="dark"] .post-uses {
+    background: var(--entry);
+}
+
+.post-uses dt {
+    margin-top: 0.5em;
+    font-weight: 500;
+    color: var(--primary);
+}
+
+.post-uses dd {
+    margin-inline-start: 1em;
+}
+
+.post-uses a {
+    box-shadow: 0 1px 0;
+}
+
+.post-uses-detail,
+.post-uses-note {
+    color: var(--secondary);
+}

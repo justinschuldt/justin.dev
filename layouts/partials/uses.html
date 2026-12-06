@@ -1,0 +1,21 @@
+{{- /* Visible "Uses" box: the hardware, software, repositories and links a post lists in `uses`. */ -}}
+{{- with partial "_funcs/uses.html" . }}
+{{- $items := . }}
+<aside class="post-uses" aria-label="Used in this post">
+  <dl>
+    {{- range slice (slice "hardware" "Hardware") (slice "software" "Software") (slice "repo" "Code") (slice "link" "Links") }}
+    {{- $label := index . 1 }}
+    {{- with where $items "kind" (index . 0) }}
+    <dt>{{ $label }}</dt>
+    {{- range $item := . }}
+    <dd>
+      {{- with .url }}<a href="{{ . }}">{{ $item.name }}</a>{{ else }}{{ .name }}{{ end }}
+      {{- with .detail }} <span class="post-uses-detail">{{ . }}</span>{{ end }}
+      {{- with .note }} <span class="post-uses-note">— {{ . }}</span>{{ end -}}
+    </dd>
+    {{- end }}
+    {{- end }}
+    {{- end }}
+  </dl>
+</aside>
+{{- end }}

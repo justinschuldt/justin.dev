@@ -1,0 +1,24 @@
+{{- /* Returns the post's `uses` front matter as a clean list: entries without a name are dropped, `kind`
+       is normalised to hardware | software | repo | link, and everything is a string. Shared by the visible
+       box (uses.html), the JSON-LD (templates/schema_json.html) and the Markdown copy (single.md), so the
+       three cannot disagree. See authoring.md for the fields. */ -}}
+{{- $out := slice -}}
+{{- range $u := .Params.uses -}}
+  {{- if and (reflect.IsMap .) .name -}}
+    {{- $kind := lower (.kind | default "link") -}}
+    {{- if not (in (slice "hardware" "software" "repo") $kind) }}{{ $kind = "link" }}{{ end -}}
+    {{- $item := dict "kind" $kind "name" (string .name) "primary" (eq .primary true) -}}
+    {{- range $k := slice "url" "brand" "sku" "version" "language" "note" -}}
+      {{- with index $u $k }}{{ $item = merge $item (dict $k (string .)) }}{{ end -}}
+    {{- end -}}
+    {{- /* One-line detail shown after the name, e.g. "Adafruit 1234" or "2026.11". */ -}}
+    {{- $detail := slice -}}
+    {{- with $item.brand }}{{ if not (in (lower $item.name) (lower .)) }}{{ $detail = $detail | append . }}{{ end }}{{ end -}}
+    {{- with $item.sku }}{{ $detail = $detail | append (print "#" .) }}{{ end -}}
+    {{- with $item.version }}{{ $detail = $detail | append . }}{{ end -}}
+    {{- with $item.language }}{{ $detail = $detail | append . }}{{ end -}}
+    {{- $item = merge $item (dict "detail" (delimit $detail " ")) -}}
+    {{- $out = $out | append $item -}}
+  {{- end -}}
+{{- end -}}
+{{- return $out -}}

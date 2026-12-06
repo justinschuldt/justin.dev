@@ -13,5 +13,11 @@
 - Tags: {{ delimit . ", " }}
 {{- end }}
 - Canonical URL: {{ .Permalink }}
+{{- with partial "_funcs/uses.html" . }}
+- Uses:
+{{- range $item := . }}
+  - {{ .kind }}: {{ with .url }}[{{ $item.name }}]({{ . }}){{ else }}{{ .name }}{{ end }}{{ with .detail }} ({{ . }}){{ end }}{{ with .note }} — {{ . }}{{ end }}
+{{- end }}
+{{- end }}
 
 {{ .RawContent | replaceRE `(?s)<!--.*?-->` "" | strings.TrimSpace }}
