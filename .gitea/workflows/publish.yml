@@ -1,9 +1,9 @@
 # Publish: push to main (only a fast-forward merge of a reviewed PR can cause one) -> gate -> build ->
 # fast-forward push of main to GitHub -> GitHub's own deploy.yaml builds Pages -> verify https://justin.dev.
 #
-# Ships DISABLED: without repo variable BLOG_PUBLISH_ENABLED=true (and secret GITHUB_DEPLOY_KEY) it runs every check
+# Ships DISABLED: without repo variable BLOG_PUBLISH_ENABLED=true (and secret BLOG_GITHUB_DEPLOY_KEY) it runs every check
 # as a dry run and reports, but pushes nothing. Enabling it is card A7.
-# Repo variables: BLOG_PUBLISH_ENABLED, BLOG_PUBLIC_IDENTITY. Repo secret GITHUB_DEPLOY_KEY is used by the push step only.
+# Repo variables: BLOG_PUBLISH_ENABLED, BLOG_PUBLIC_IDENTITY. Repo secret BLOG_GITHUB_DEPLOY_KEY is used by the push step only.
 # Runner files: /etc/gitea-runner/wiki-denylist.json, /etc/gitea-runner/blog-identifiers.json.
 name: publish
 on:
@@ -78,11 +78,11 @@ jobs:
       - name: push main to GitHub
         if: vars.BLOG_PUBLISH_ENABLED == 'true'
         env:
-          DEPLOY_KEY: ${{ secrets.GITHUB_DEPLOY_KEY }}
+          DEPLOY_KEY: ${{ secrets.BLOG_GITHUB_DEPLOY_KEY }}
         run: |
           set -eu
           [ "$(cat state/mode)" = publish ] || { echo "nothing to push"; exit 0; }
-          [ -n "$DEPLOY_KEY" ] || { echo "secret GITHUB_DEPLOY_KEY is not set"; exit 1; }
+          [ -n "$DEPLOY_KEY" ] || { echo "secret BLOG_GITHUB_DEPLOY_KEY is not set"; exit 1; }
           umask 077
           key="$(mktemp)"; trap 'rm -f "$key"' EXIT
           printf '%s\n' "$DEPLOY_KEY" > "$key"
