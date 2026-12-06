@@ -1,12 +1,12 @@
 {{- /* Returns the post's `uses` front matter as a clean list: entries without a name are dropped, `kind`
-       is normalised to hardware | software | repo | link, and everything is a string. Shared by the visible
+       is normalised to hardware | software | repo | model | link, and everything is a string. Shared by the visible
        box (uses.html), the JSON-LD (templates/schema_json.html) and the Markdown copy (single.md), so the
        three cannot disagree. See authoring.md for the fields. */ -}}
 {{- $out := slice -}}
 {{- range $u := .Params.uses -}}
   {{- if and (reflect.IsMap .) .name -}}
     {{- $kind := lower (.kind | default "link") -}}
-    {{- if not (in (slice "hardware" "software" "repo") $kind) }}{{ $kind = "link" }}{{ end -}}
+    {{- if not (in (slice "hardware" "software" "repo" "model") $kind) }}{{ $kind = "link" }}{{ end -}}
     {{- $item := dict "kind" $kind "name" (string .name) "primary" (eq .primary true) -}}
     {{- range $k := slice "url" "brand" "sku" "version" "language" "note" -}}
       {{- with index $u $k }}{{ $item = merge $item (dict $k (string .)) }}{{ end -}}

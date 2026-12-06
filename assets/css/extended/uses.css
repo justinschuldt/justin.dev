@@ -31,3 +31,8 @@
 .post-uses-note {
     color: var(--secondary);
 }
+
+/* Images placed with the photo shortcode carry width/height attributes; keep their aspect ratio. */
+.post-photo img {
+    height: auto;
+}

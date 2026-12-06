@@ -7,7 +7,8 @@
     every page      WebSite + Person (site owner), then a WebPage node for the page itself
     below the home  + BreadcrumbList
     dated content   + BlogPosting (TechArticle under /snippets/ or when the post lists `uses`; front matter
-                    `schema.type` overrides). `uses` entries become about / mentions / dependencies.
+                    `schema.type` overrides). `uses` entries become about / mentions / dependencies;
+                    the cover and `photos` become captioned ImageObjects that point at the `uses` items they show.
     lists           the WebPage node is a CollectionPage
 
   Nodes point at each other by @id (author, publisher, isPartOf, mainEntityOfPage), so a crawler reading a
@@ -50,26 +51,31 @@
 {{- else if .Description }}{{ $description = .Description }}
 {{- else if $isArticle }}{{ $description = .Summary | plainify | htmlUnescape | chomp }}{{ end -}}
 
-{{- /* Images that belong to this page: cover.image, then `images`, then a bundled feature/cover/thumbnail.
-       The site-wide fallback (the headshot) is deliberately not used: it is not a picture of the post. */ -}}
+{{- /* Front matter lists (articles only): `uses` items get an @id each so that images can point at them. */ -}}
+{{- $uses := slice -}}
+{{- $useIDs := dict -}}
 {{- $images := slice -}}
 {{- if $isArticle -}}
-  {{- $candidates := slice -}}
-  {{- with .Params.cover.image }}{{ $candidates = $candidates | append . }}{{ end -}}
-  {{- with .Params.images }}{{ $candidates = $candidates | append . }}{{ end -}}
-  {{- range $candidates | uniq -}}
-    {{- with $.Resources.GetMatch . -}}
-      {{- $img := dict "@type" "ImageObject" "url" .Permalink -}}
-      {{- if in (slice "jpeg" "png" "webp" "gif") .MediaType.SubType }}{{ $img = merge $img (dict "width" .Width "height" .Height) }}{{ end -}}
-      {{- $images = $images | append $img -}}
-    {{- else -}}
-      {{- $images = $images | append (dict "@type" "ImageObject" "url" (absURL .)) -}}
-    {{- end -}}
+  {{- $uses = partial "_funcs/uses.html" . -}}
+  {{- range $uses -}}
+    {{- $useIDs = merge $useIDs (dict (lower .name) (print $.Permalink "#" (anchorize (print "uses-" .name)))) -}}
   {{- end -}}
-  {{- if not $images -}}
-    {{- with (.Resources.ByType "image").GetMatch "{*feature*,*cover*,*thumbnail*}" -}}
-      {{- $images = $images | append (dict "@type" "ImageObject" "url" .Permalink "width" .Width "height" .Height) -}}
+  {{- /* Each image: URL, dimensions, caption, and `about` pointing at the `uses` items named in `shows`. */ -}}
+  {{- range $p := partial "_funcs/photos.html" . -}}
+    {{- $img := dict "@type" "ImageObject" "url" $p.url -}}
+    {{- with $p.width }}{{ $img = merge $img (dict "width" . "height" $p.height) }}{{ end -}}
+    {{- with $p.caption | default $p.alt }}{{ $img = merge $img (dict "caption" .) }}{{ end -}}
+    {{- $shown := slice -}}
+    {{- range $p.shows -}}
+      {{- with index $useIDs (lower (string .)) -}}
+        {{- $shown = $shown | append (dict "@id" .) -}}
+      {{- else -}}
+        {{- warnf "%s: image %q shows %q, which is not the name of an entry under `uses`" $.Path $p.src . -}}
+        {{- $shown = $shown | append (dict "@type" "Thing" "name" (string .)) -}}
+      {{- end -}}
     {{- end -}}
+    {{- with $shown }}{{ $img = merge $img (dict "about" .) }}{{ end -}}
+    {{- $images = $images | append $img -}}
   {{- end -}}
 {{- end -}}
 
@@ -101,7 +107,6 @@
 {{- /* The article itself. */ -}}
 {{- $article := false -}}
 {{- if $isArticle -}}
-  {{- $uses := partial "_funcs/uses.html" . -}}
   {{- $type := cond (or (eq .Section "snippets") (gt (len $uses) 0)) "TechArticle" "BlogPosting" -}}
   {{- with .Params.schema }}{{ with .type }}{{ $type = . }}{{ end }}{{ end -}}
 
@@ -139,8 +144,9 @@
   {{- $mentions := slice -}}
   {{- $deps := slice -}}
   {{- range $uses -}}
-    {{- $node := dict "@type" "Thing" "name" .name -}}
+    {{- $node := dict "@type" "Thing" "@id" (index $useIDs (lower .name)) "name" .name -}}
     {{- if eq .kind "repo" }}{{ $node = merge $node (dict "@type" "SoftwareSourceCode") }}
+    {{- else if eq .kind "model" }}{{ $node = merge $node (dict "@type" "3DModel") }}
     {{- else if eq .kind "link" }}{{ $node = merge $node (dict "@type" "WebPage") }}{{ end -}}
     {{- with .url }}{{ $node = merge $node (dict "url" .) }}{{ end -}}
     {{- if eq .kind "hardware" }}{{ with .sku }}{{ $node = merge $node (dict "identifier" .) }}{{ end }}{{ end -}}

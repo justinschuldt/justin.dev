@@ -19,5 +19,13 @@
   - {{ .kind }}: {{ with .url }}[{{ $item.name }}]({{ . }}){{ else }}{{ .name }}{{ end }}{{ with .detail }} ({{ . }}){{ end }}{{ with .note }} — {{ . }}{{ end }}
 {{- end }}
 {{- end }}
+{{- /* {{< photo "file" >}} calls become plain Markdown images with their caption. */ -}}
+{{- $body := .RawContent | replaceRE `(?s)<!--.*?-->` "" -}}
+{{- range partial "_funcs/photos.html" . -}}
+  {{- $md := printf "![%s](%s)" (.alt | default .caption) .url -}}
+  {{- with .caption }}{{ $md = printf "%s\n\n*%s*" $md . }}{{ end -}}
+  {{- $pattern := printf `\{\{<\s*photo\s+"?%s"?\s*>\}\}` (replaceRE `([.+*?()\[\]{}|^$\\])` `\$1` .src) -}}
+  {{- $body = replaceRE $pattern (replace $md "$" "$$") $body -}}
+{{- end }}
 
-{{ .RawContent | replaceRE `(?s)<!--.*?-->` "" | strings.TrimSpace }}
+{{ $body | strings.TrimSpace }}

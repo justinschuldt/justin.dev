@@ -33,13 +33,13 @@ the item's name as the link text.
 | `categories` | no | Broad grouping ("Hardware", "Home Assistant"). | Category pages; `articleSection`. |
 | `series` | no | Name shared by posts that belong together. | Series pages. |
 | `lastmod` | when edited | Date of the last meaningful change. | `dateModified`; "Updated" in the Markdown copy. |
-| `cover.image` | no | A photo or screenshot of the thing itself. File next to the post with `relative: true`, or a path under `/static`. Set `cover.alt`. | Image at the top of the post, link previews, structured data. |
-| `images` | no | The post's key photos, in order of importance: file names next to the post, or paths under `/static`. See Images. | Structured data (`image`, with dimensions); link previews when there is no cover. |
+| `cover.image` | no | The one picture that represents the post. File next to the post with `relative: true`, or a path under `/static`. Set `cover.alt`; `cover.caption` and `cover.shows` work as in `photos`. | Image at the top of the post, link previews, structured data. |
+| `photos` | when the post has pictures | The post's own pictures, each with alt text, a caption and what it shows. See Images. | The `photo` shortcode in the body, structured data (captioned images linked to the `uses` items they show), Markdown copy. |
 | `uses` | when applicable | See below. | "Uses" box at the top of the post, structured data, Markdown copy. |
 | `author` | guest posts | Name, or a list of names. | Byline; `author`. |
 | `schema.type` | no | A schema.org type to override the default. | `@type` of the post. Default: `BlogPosting`; `TechArticle` under `/snippets/` or when `uses` is set. |
 
-## `uses`: hardware, software, repositories, links
+## `uses`: hardware, software, repositories, 3D models, links
 
 List what the post depends on or refers to. Each entry needs a `name`; everything else is optional.
 
@@ -59,6 +59,10 @@ uses:
     name: my-esphome-configs
     url: https://github.com/justinschuldt/my-esphome-configs
     language: YAML
+  - kind: model
+    name: SCD-41 desk monitor enclosure
+    url: https://www.printables.com/model/0000000
+    note: lid and base, PETG, no supports
   - kind: link
     name: SCD-41 datasheet
     url: https://example.com/scd41.pdf
@@ -70,6 +74,7 @@ uses:
 | `hardware` | Boards, sensors, parts, tools. | `brand`, `sku` |
 | `software` | Applications, integrations, add-ons, libraries. | `version` |
 | `repo` | Source repositories. | `language` |
+| `model` | 3D models (Printables, Thingiverse, a CAD file). | |
 | `link` (default) | Datasheets, docs pages, forum threads, anything else. | |
 
 All kinds accept `url`, `note` and `primary`. Mark the one or two items the post is about as `primary`; the
@@ -98,47 +103,64 @@ content/posts/scd41-desk-monitor/
 - Remove location and device metadata from photos before adding them.
 - Use JPEG for photos, PNG for screenshots, diagrams and renders with text.
 
-**In the body**
-
-- Every image has alt text that states what is in the picture, naming the parts as they are named elsewhere
-  in the post: `![Adafruit SCD-41 wired to a QT Py ESP32-S3 over STEMMA QT](scd41-qtpy-wiring.jpg)`.
-- Put each image directly after the paragraph or step it illustrates.
-- Use the `figure` shortcode when the image needs a visible caption or should link somewhere, such as a
-  render of a printed part linking to its model page:
-
-  ```
-  {{< figure src="enclosure-lid-printables.png"
-             alt="Render of the snap-fit lid for the SCD-41 desk monitor enclosure"
-             caption="Enclosure lid, printed in PETG without supports. Model on Printables."
-             link="https://www.printables.com/model/0000000" >}}
-  ```
-
 **In front matter**
 
-- `cover.image` is the one picture that represents the post: the finished, assembled thing. Set `cover.alt`.
-- `images` lists the other key photos (assembly, wiring, the printed enclosure). Three to five is enough;
-  not every screenshot belongs here.
-- Anything pictured that has its own page goes in `uses` under the same name the alt text and captions use:
-  each part as `hardware`, the 3D model as a `link` to its Printables page, the firmware as a `repo`.
+- `cover.image` is the one picture that represents the post: the finished, assembled thing.
+- `photos` lists the other pictures. Each entry:
+
+  | Field | What to write |
+  |---|---|
+  | `src` | File name next to the post, or a path under `/static`. |
+  | `alt` | What is in the picture, naming the parts as `uses` names them. |
+  | `caption` | One sentence shown under the image. Plain text. |
+  | `shows` | The `name` of the `uses` entry pictured, or a list of names. Must match an entry exactly (case is ignored); the build warns when it does not. |
+  | `link` | Optional. Where the image links to when clicked, such as the model's page. |
+
+- Anything pictured that has its own page is an entry in `uses`: each part as `hardware`, the 3D model as
+  `model`, the firmware as `repo`.
 
 ```yaml
 cover:
   image: cover.jpg
   relative: true
   alt: "SCD-41 desk CO2 monitor in its printed enclosure"
-images:
-  - scd41-qtpy-wiring.jpg
-  - scd41-enclosure-assembled.jpg
+  shows: [Adafruit SCD-41 CO2 Sensor, SCD-41 desk monitor enclosure]
+photos:
+  - src: scd41-qtpy-wiring.jpg
+    alt: "Adafruit SCD-41 wired to a QT Py ESP32-S3 over STEMMA QT"
+    caption: "The sensor connects to the QT Py with a single STEMMA QT cable."
+    shows: [Adafruit SCD-41 CO2 Sensor, Adafruit QT Py ESP32-S3]
+  - src: enclosure-lid-printables.png
+    alt: "Render of the snap-fit lid for the desk monitor enclosure"
+    caption: "Enclosure lid, printed in PETG without supports."
+    shows: SCD-41 desk monitor enclosure
+    link: https://www.printables.com/model/0000000
 uses:
   - kind: hardware
     name: Adafruit SCD-41 CO2 Sensor
     url: https://www.adafruit.com/product/1234
     primary: true
-  - kind: link
-    name: SCD-41 desk monitor enclosure (3D model)
+  - kind: hardware
+    name: Adafruit QT Py ESP32-S3
+    url: https://www.adafruit.com/product/5678
+  - kind: model
+    name: SCD-41 desk monitor enclosure
     url: https://www.printables.com/model/0000000
-    note: lid and base, PETG, no supports
 ```
+
+**In the body**
+
+- Place a listed picture with the `photo` shortcode and its file name. Alt text, caption and link come from
+  the `photos` entry, so they are written once:
+
+  ```
+  {{< photo "scd41-qtpy-wiring.jpg" >}}
+  ```
+
+  The build fails if the file name is not listed under `photos`.
+- Put each picture directly after the paragraph or step it illustrates.
+- Incidental images that need no caption or link to an item (a settings screenshot) can use plain Markdown,
+  with alt text: `![Home Assistant CO2 sensor card](ha-co2-card.png)`.
 
 ## Body
 

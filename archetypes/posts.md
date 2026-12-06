@@ -12,8 +12,13 @@ series: []
 #   image: cover.jpg
 #   relative: true
 #   alt: ""
+# photos:                   # placed in the body with the photo shortcode
+#   - src: ""
+#     alt: ""
+#     caption: ""
+#     shows: ""             # name of a `uses` entry, or a list of names
 # uses:
-#   - kind: hardware        # hardware | software | repo | link
+#   - kind: hardware        # hardware | software | repo | model | link
 #     name: ""
 #     brand: ""
 #     sku: ""
