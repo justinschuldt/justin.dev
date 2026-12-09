@@ -1,5 +1,6 @@
 baseURL: "https://justin.dev/"
-languageCode: en-us
+locale: en-US
+timeZone: America/Chicago
 title: "justin.dev"
 theme: PaperMod
 pagination:
@@ -51,6 +52,7 @@ params:
   ShowCodeCopyButtons: true
   ShowWordCount: false
   ShowRssButtonInSectionTermList: true
+  ShowFullTextinRSS: true
   ShowAllPagesInArchive: true
   ShowToc: true
   TocOpen: false
@@ -96,6 +98,7 @@ params:
     favicon16x16: "/favicon-16x16.png"
     favicon32x32: "/favicon-32x32.png"
     apple_touch_icon: "/apple-touch-icon.png"
+    safari_pinned_tab: "/safari-pinned-tab.svg"
 
   schema:
     publisherType: "Person"
