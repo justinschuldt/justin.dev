@@ -64,7 +64,7 @@ params:
   socialIcons:
     - name: github
       url: "https://github.com/justinschuldt"
-    - name: x-twitter
+    - name: x
       url: "https://x.com/justinschuldt"
     - name: youtube
       url: "https://www.youtube.com/@jusDeeep"
@@ -137,7 +137,19 @@ taxonomies:
   series: series
 
 menu:
-  main: []
+  main:
+    - identifier: tags
+      name: Tags
+      url: /tags/
+      weight: 20
+    - identifier: search
+      name: Search
+      url: /search/
+      weight: 30
+    - identifier: about
+      name: About
+      url: /about/
+      weight: 40
 
 permalinks:
   posts: "/posts/:slug/"

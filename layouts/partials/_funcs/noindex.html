@@ -1,0 +1,5 @@
+{{- /* Returns true for pages that should stay out of search indexes: those with `robotsNoIndex: true` in
+       front matter, and list pages (other than the home page) that have nothing to list yet, such as a
+       taxonomy no post uses. Shared by extend_head.html and sitemap.xml. */ -}}
+{{- $empty := and (not .IsPage) (not .IsHome) (eq (len .Pages) 0) -}}
+{{- return (or (eq .Params.robotsNoIndex true) $empty) -}}

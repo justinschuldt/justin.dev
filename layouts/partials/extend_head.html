@@ -1,0 +1,6 @@
+{{- /* Theme hook: included in <head> on every page. */ -}}
+{{- /* Empty list pages are kept out of search indexes. The theme already printed its own robots tag;
+       crawlers apply the most restrictive of several. */ -}}
+{{- if and (ne .Params.robotsNoIndex true) (partial "_funcs/noindex.html" .) }}
+<meta name="robots" content="noindex">
+{{- end }}
