@@ -65,9 +65,9 @@ params:
     - name: x-twitter
       url: "https://x.com/justinschuldt"
     - name: youtube
-      url: "https://www.youtube.com/@maker.justin"
+      url: "https://www.youtube.com/@jusDeeep"
     - name: instagram
-      url: "https://www.instagram.com/maker.justin.dev"
+      url: "https://www.instagram.com/jusdeeep"
     - name: rss
       url: "/index.xml"
 
@@ -105,8 +105,8 @@ params:
     sameAs:
       - "https://github.com/justinschuldt"
       - "https://x.com/justinschuldt"
-      - "https://www.youtube.com/@maker.justin"
-      - "https://www.instagram.com/maker.justin.dev"
+      - "https://www.youtube.com/@jusDeeep"
+      - "https://www.instagram.com/jusdeeep"
 
 markup:
   highlight:
