@@ -1,0 +1,36 @@
+name: Check
+
+# Builds every pull request with the pinned Hugo and checks the result (scripts/check.sh).
+# The deploy workflow runs the same check before publishing.
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install Hugo (version from .hugo-version)
+        run: |
+          scripts/install-hugo.sh "${HOME}/.local/hugo"
+          echo "${HOME}/.local/hugo" >> "${GITHUB_PATH}"
+
+      - name: Check
+        run: scripts/check.sh
