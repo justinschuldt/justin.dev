@@ -18,6 +18,15 @@ Personal site of {{ . }}. Every post is also available as plain Markdown at the 
 {{- end }}
 {{ end }}
 {{- end }}
+{{- /* Standalone pages that have a Markdown copy (About); utility pages opt out of it. */ -}}
+{{- $standalone := slice }}
+{{- range where site.RegularPages "Section" "" }}{{ if .OutputFormats.Get "markdown" }}{{ $standalone = $standalone | append . }}{{ end }}{{ end }}
+{{- with $standalone }}
+## Pages
+{{ range . }}
+- [{{ .Title }}]({{ (.OutputFormats.Get "markdown").Permalink }}){{ with .Description }}: {{ . }}{{ end }}
+{{- end }}
+{{ end }}
 ## Optional
 
 - [RSS feed]({{ "index.xml" | absURL }}): full feed of posts

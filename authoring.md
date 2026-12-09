@@ -28,7 +28,7 @@ the item's name as the link text.
 |---|---|---|---|
 | `title` | yes | Specific, as above. | Page title, headline in structured data, link previews, `/llms.txt`. |
 | `date` | yes | Publication date. | Shown on the post; `datePublished`. |
-| `description` | yes | One or two sentences stating what the post covers, with the exact names. | Search engine result description, link previews, structured data, `/llms.txt`. Empty falls back to the opening of the post. |
+| `description` | yes | One or two sentences stating what the post covers, with the exact names. | Search engine result description, link previews, structured data, `/llms.txt`. The build check fails when it is empty. |
 | `tags` | yes | One per device, chip, integration, tool or protocol. Lowercase, reuse existing tags. | Tag pages listing every post with that tag; `keywords`. |
 | `categories` | no | Broad grouping ("Hardware", "Home Assistant"). | Category pages; `articleSection`. |
 | `series` | no | Name shared by posts that belong together. | Series pages. |

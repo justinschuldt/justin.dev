@@ -5,6 +5,7 @@
   One <script> per page holding a linked @graph:
 
     every page      WebSite + Person (site owner), then a WebPage node for the page itself
+                    (standalone pages can set its type with `schema.type`, e.g. ProfilePage for About)
     below the home  + BreadcrumbList
     dated content   + BlogPosting (TechArticle under /snippets/ or when the post lists `uses`; front matter
                     `schema.type` overrides). `uses` entries become about / mentions / dependencies;
@@ -49,7 +50,11 @@
 {{- $description := "" -}}
 {{- if .IsHome }}{{ $description = site.Params.description | default "" }}
 {{- else if .Description }}{{ $description = .Description }}
-{{- else if $isArticle }}{{ $description = .Summary | plainify | htmlUnescape | chomp }}{{ end -}}
+{{- else if $isArticle -}}
+  {{- /* authoring.md requires a description; the build check fails on this warning. */ -}}
+  {{- warnf "%s: no `description` in front matter" .Path -}}
+  {{- $description = .Summary | plainify | htmlUnescape | chomp -}}
+{{- end -}}
 
 {{- /* Front matter lists (articles only): `uses` items get an @id each so that images can point at them. */ -}}
 {{- $uses := slice -}}
@@ -83,9 +88,17 @@
 {{- $pageType := "WebPage" -}}
 {{- if eq .Layout "search" }}{{ $pageType = "SearchResultsPage" }}
 {{- else if or (not .IsPage) (eq .Layout "archives") }}{{ $pageType = "CollectionPage" }}{{ end -}}
+{{- /* Standalone pages can name their type in front matter (`schema.type`). A page about the site owner
+       (ProfilePage, AboutPage) points at the Person node as its main entity. */ -}}
+{{- $aboutOwner := false -}}
+{{- if and .IsPage (not $isArticle) (not $isUtility) -}}
+  {{- with .Params.schema }}{{ with .type }}{{ $pageType = . }}{{ end }}{{ end -}}
+  {{- $aboutOwner = in (slice "ProfilePage" "AboutPage") $pageType -}}
+{{- end -}}
 {{- $webpage := dict "@type" $pageType "@id" $pageID "url" .Permalink "name" $title "isPartOf" (dict "@id" $siteID) "inLanguage" $lang -}}
 {{- with $description }}{{ $webpage = merge $webpage (dict "description" .) }}{{ end -}}
 {{- if .IsHome }}{{ $webpage = merge $webpage (dict "about" (dict "@id" $personID)) }}{{ end -}}
+{{- if $aboutOwner }}{{ $webpage = merge $webpage (dict "mainEntity" (dict "@id" $personID)) }}{{ end -}}
 {{- if $isArticle -}}
   {{- $webpage = merge $webpage (dict "datePublished" (.PublishDate.Format $iso) "dateModified" (.Lastmod.Format $iso)) -}}
   {{- with index $images 0 }}{{ $webpage = merge $webpage (dict "primaryImageOfPage" .) }}{{ end -}}
