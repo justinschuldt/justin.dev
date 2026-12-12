@@ -73,8 +73,9 @@ params:
     - name: rss
       url: "/index.xml"
 
+  # Default link-preview image (Open Graph / Twitter card), 1200x630. A post's cover replaces it.
   images:
-    - "/images/headshot.jpg"
+    - "/images/social-card.png"
 
   fuseOpts:
     isCaseSensitive: false
