@@ -1,0 +1,4 @@
+# The complete ESPHome config in the post keeps its manual_ip block with documentation addresses
+# (192.0.2.x); the netmask 255.255.255.0 is a generic /24 mask, not an address of the home network.
+scope content/posts/m5stack-poe-camera-esphome/**
+private-ip 255.255.255.0
