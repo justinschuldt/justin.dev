@@ -39,6 +39,10 @@ the item's name as the link text.
 | `author` | guest posts | Name, or a list of names. | Byline; `author`. |
 | `schema.type` | no | A schema.org type to override the default. | `@type` of the post. Default: `BlogPosting`; `TechArticle` under `/snippets/` or when `uses` is set. |
 
+A new tag or category works without further setup. To give its page the right capitalization and its own search
+result description, add `content/tags/<tag>/_index.md` (or `content/categories/<category>/_index.md`) with a
+`title` and a `description`; without it the page reuses the site description.
+
 ## `uses`: hardware, software, repositories, 3D models, links
 
 List what the post depends on or refers to. Each entry needs a `name`; everything else is optional.
