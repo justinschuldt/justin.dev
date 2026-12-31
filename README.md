@@ -41,6 +41,10 @@ Cloudflare Workers Builds builds every push with `scripts/cloudflare-build.sh`, 
 
 The build and deploy commands are set in the Cloudflare dashboard, under the Worker's build settings.
 
+On GitHub, a commit gets three checks: `Build site` and `Check site` for those two steps, and
+`Workers Builds: justin-dev` for the whole run including the deploy, which is the one `main` requires. The first two
+are reported by `scripts/github-check.mjs` through a GitHub App; its header says which credentials it needs.
+
 ## Layout
 
 | Path | What |
@@ -50,6 +54,6 @@ The build and deploy commands are set in the Cloudflare dashboard, under the Wor
 | `layouts/` | Local templates: structured data, `uses` box, `photo` shortcode, `llms.txt`, Markdown copies, and the theme overrides above. |
 | `assets/css/extended/` | Local styles, bundled by the theme. |
 | `static/` | Files published as they are (favicons, images, `_headers` for Cloudflare). |
-| `scripts/` | Build check, the pinned Hugo installer, and the Cloudflare build command. |
+| `scripts/` | Site build and check, the pinned Hugo installer, the Cloudflare build command, and its GitHub check reporter. |
 | `wrangler.jsonc` | The Cloudflare Worker that serves the site. |
 | `.gitea/` | CI for a mirror of this repository. |
