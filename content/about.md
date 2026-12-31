@@ -2,6 +2,10 @@
 title: "About"
 url: "/about/"
 description: "Author + purpose of justin.dev."
+cover:
+  image: "justin-dev-about-banner.png"
+  alt: "Multicolor glitchy and video-feedback laden silhouette of a person, with the words 'justin.dev' floating"
+  relative: true
 schema:
   type: ProfilePage
 ShowToc: false
@@ -11,10 +15,10 @@ I'm Justin. The posts here aim to share technical reference info that may be use
 
 ## Elsewhere
 
-- [GitHub](https://github.com/justinschuldt)
-- [YouTube](https://www.youtube.com/@jusDeeep)
-- [Insta](https://www.instagram.com/jusdeeep)
-- [X (Twitter)](https://x.com/justinschuldt)
+- https://github.com/justinschuldt
+- https://www.youtube.com/@jusDeeep
+- https://www.instagram.com/jusdeeep
+- https://x.com/justinschuldt
 
 
 ## This site
