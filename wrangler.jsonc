@@ -1,0 +1,14 @@
+{
+  // Cloudflare Worker that serves the built site as static files (no Worker code).
+  // Built by scripts/cloudflare-build.sh, deployed by Workers Builds.
+  "name": "justin-dev",
+  "compatibility_date": "2026-12-17",
+  "workers_dev": true,
+  "preview_urls": true,
+  "previews": {},
+  "assets": {
+    "directory": "./public",
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "404-page"
+  }
+}
