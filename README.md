@@ -1,7 +1,7 @@
 # justin.dev
 
 Source of [justin.dev](https://justin.dev/), a static site built with [Hugo](https://gohugo.io/) and the
-[PaperMod](https://github.com/adityatelange/hugo-PaperMod) theme, published with GitHub Pages.
+[PaperMod](https://github.com/adityatelange/hugo-PaperMod) theme, served by a Cloudflare Worker.
 
 ## Working on it
 
@@ -21,7 +21,7 @@ What a post should contain, and the front matter it can use, is in [authoring.md
 | Hugo (extended) | `.hugo-version` | see file |
 | PaperMod | the `themes/PaperMod` submodule commit | see `git submodule status` |
 
-The workflows install exactly the Hugo version in `.hugo-version` and verify its checksum. `scripts/check.sh`
+The Cloudflare build installs exactly the Hugo version in `.hugo-version` and verifies its checksum. `scripts/check.sh`
 notes when the local Hugo differs.
 
 To update Hugo, change `.hugo-version` and run `scripts/check.sh` with that version installed.
@@ -32,6 +32,15 @@ theme files with a small local change (each says what the change is in a comment
 - `layouts/_default/single.html` from the theme's `layouts/single.html`
 - `layouts/partials/footer.html` from the theme's `layouts/_partials/footer.html`
 
+## Deploying
+
+Cloudflare Workers Builds builds every push with `scripts/cloudflare-build.sh`, which runs `scripts/check.sh`:
+
+- `main` is deployed to the `justin-dev` Worker, which serves justin.dev.
+- Any other branch gets a preview, linked from its pull request. A failed check fails the build.
+
+The build and deploy commands are set in the Cloudflare dashboard, under the Worker's build settings.
+
 ## Layout
 
 | Path | What |
@@ -40,6 +49,7 @@ theme files with a small local change (each says what the change is in a comment
 | `archetypes/` | Templates for new content. |
 | `layouts/` | Local templates: structured data, `uses` box, `photo` shortcode, `llms.txt`, Markdown copies, and the theme overrides above. |
 | `assets/css/extended/` | Local styles, bundled by the theme. |
-| `static/` | Files published as they are (favicons, images, `CNAME`). |
-| `scripts/` | Build check and the pinned Hugo installer. |
+| `static/` | Files published as they are (favicons, images, `_headers` for Cloudflare). |
+| `scripts/` | Build check, the pinned Hugo installer, and the Cloudflare build command. |
+| `wrangler.jsonc` | The Cloudflare Worker that serves the site. |
 | `.gitea/` | CI for a mirror of this repository. |
