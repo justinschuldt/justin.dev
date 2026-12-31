@@ -7,7 +7,8 @@
 # Fails when
 #   - the Hugo on PATH is not the version pinned in .hugo-version (in CI; locally this is a notice)
 #   - the build prints an error or a warning (templates warn about posts that break authoring.md)
-#   - scripts/check_site.py finds invalid structured data, a broken internal link or an image without alt text
+#   - scripts/check_site.py finds invalid structured data, a broken internal link, an image without
+#     alt text, or a sitemap that does not match the indexable pages
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
