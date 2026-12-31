@@ -42,5 +42,4 @@ theme files with a small local change (each says what the change is in a comment
 | `assets/css/extended/` | Local styles, bundled by the theme. |
 | `static/` | Files published as they are (favicons, images, `CNAME`). |
 | `scripts/` | Build check and the pinned Hugo installer. |
-| `.github/workflows/` | `check.yaml` (pull requests) and `deploy.yaml` (GitHub Pages, on push to `main`). |
 | `.gitea/` | CI for a mirror of this repository. |
