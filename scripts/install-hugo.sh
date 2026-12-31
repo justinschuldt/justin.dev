@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Installs the Hugo version pinned in .hugo-version (extended, linux-amd64) into DEST and verifies the download
-# against the release's published checksums. Used by the GitHub workflows.
+# against the release's published checksums. Used by scripts/cloudflare-build.sh.
 #
 #   scripts/install-hugo.sh DEST
 set -euo pipefail

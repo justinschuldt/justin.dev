@@ -3,6 +3,8 @@
   // Built by scripts/cloudflare-build.sh, deployed by Workers Builds.
   "name": "justin-dev",
   "compatibility_date": "2026-12-17",
+  // The live address. Deploying main attaches it; www redirects here through a redirect rule on the zone.
+  "routes": [{ "pattern": "justin.dev", "custom_domain": true }],
   "workers_dev": true,
   "preview_urls": true,
   "previews": {},
