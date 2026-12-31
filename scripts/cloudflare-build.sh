@@ -8,3 +8,4 @@ git submodule update --init --recursive
 scripts/install-hugo.sh "${HOME}/.local/hugo"
 export PATH="${HOME}/.local/hugo:${PATH}"
 CI=1 scripts/check.sh public
+cp cloudflare/_headers public/_headers

@@ -114,5 +114,6 @@ Compared locally (`wrangler dev`) with the live site on 16 paths: same status an
 
 - `/about` redirects to `/about/` with 307 instead of 301.
 - `/about/index.html` redirects to `/about/`; GitHub serves it directly.
-- `/index.json` has no `charset` in its content type.
+- HTML has no `charset` in its content type; every page declares it in a `<meta>` tag. `cloudflare/_headers`
+  adds it back for Markdown, text and JSON.
 - `/CNAME` has no content type.
