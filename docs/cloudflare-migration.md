@@ -45,7 +45,8 @@ still say "Pages".
 | API token | let Cloudflare create one |
 
 The build runs `scripts/check.sh`, so a site that fails the check is not deployed. Branches on GitHub get a
-preview address; Gitea pull requests keep their own LAN preview.
+preview address; Gitea pull requests keep their own LAN preview. Branch previews are built with root-relative
+links so they stay on the preview; `main` is built for justin.dev, so its `workers.dev` copy links there.
 
 ### 4. Merge and switch
 
