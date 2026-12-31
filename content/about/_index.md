@@ -1,6 +1,5 @@
 ---
 title: "About"
-url: "/about/"
 description: "Author + purpose of justin.dev."
 cover:
   image: "justin-dev-about-banner.png"
