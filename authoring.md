@@ -29,8 +29,8 @@ the item's name as the link text.
 | `title` | yes | Specific, as above. | Page title, headline in structured data, link previews, `/llms.txt`. |
 | `date` | yes | Publication date. | Shown on the post; `datePublished`. |
 | `description` | yes | One or two sentences stating what the post covers, with the exact names. | Search engine result description, link previews, structured data, `/llms.txt`. The build check fails when it is empty. |
-| `tags` | yes | One per device, chip, integration, tool or protocol. Lowercase, reuse existing tags. | Tag pages listing every post with that tag; `keywords`. |
-| `categories` | no | Broad grouping ("Hardware", "Home Assistant"). | Category pages; `articleSection`. |
+| `tags` | yes | One per device, chip, integration, tool or protocol. Lowercase, reuse existing tags. A new one needs an `_index.md`, see New tags and categories. | Tag pages listing every post with that tag; `keywords`. |
+| `categories` | no | Broad grouping ("Hardware", "Home Assistant"). A new one needs an `_index.md`, as for tags. | Category pages; `articleSection`. |
 | `series` | no | Name shared by posts that belong together. | Series pages. |
 | `lastmod` | when edited | Date of the last meaningful change. | `dateModified`; "Updated" in the Markdown copy. |
 | `cover.image` | no | The one picture that represents the post. File next to the post with `relative: true`, or a path under `/static`. Set `cover.alt`; `cover.caption` and `cover.shows` work as in `photos`. | Image at the top of the post, link previews, structured data. |
@@ -39,9 +39,30 @@ the item's name as the link text.
 | `author` | guest posts | Name, or a list of names. | Byline; `author`. |
 | `schema.type` | no | A schema.org type to override the default. | `@type` of the post. Default: `BlogPosting`; `TechArticle` under `/snippets/` or when `uses` is set. |
 
-A new tag or category works without further setup. To give its page the right capitalization and its own search
-result description, add `content/tags/<tag>/_index.md` (or `content/categories/<category>/_index.md`) with a
-`title` and a `description`; without it the page reuses the site description.
+## New tags and categories
+
+When a post uses a tag or category for the first time, add an `_index.md` for it in the same change:
+
+- `content/tags/<tag>/_index.md`
+- `content/categories/<category>/_index.md`
+
+The folder name is the tag or category as it appears in the URL: lowercase, with hyphens for spaces
+(`home-assistant`). The leading underscore is required; it tells Hugo the file describes a list page.
+
+```yaml
+---
+title: "ESPHome"
+description: "Posts about ESPHome: device configurations and firmware."
+---
+```
+
+| Field | Required | What to write | Used for |
+|---|---|---|---|
+| `title` | yes | The name with its official capitalization and spacing ("ESPHome", "PoE", "Home Assistant"). | Heading and page title of the tag or category page; the tag's label on posts and in the tag list. |
+| `description` | yes | One sentence on what the posts there cover. | Shown under the heading; search engine result description. |
+
+Without the file the page still works, but Hugo derives the title from the tag ("Esphome", "Poe") and the
+description falls back to the site's. The build check does not catch this.
 
 ## `uses`: hardware, software, repositories, 3D models, links
 
