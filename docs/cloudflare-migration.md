@@ -26,7 +26,7 @@ still say "Pages".
 |---|---|---|---|
 | 1 | Worker `justin-dev` (placeholder, no public address) and the `www` redirect rule (inactive while `www` is DNS-only) | Claude, connector | done |
 | 2 | `wrangler.jsonc`, `scripts/cloudflare-build.sh` | Claude, this branch | done |
-| 3 | Connect the repository to Workers Builds | owner, dashboard | to do |
+| 3 | Connect the repository to Workers Builds | owner, dashboard | done |
 | 4 | Merge this branch, check the site on its `workers.dev` address, switch DNS | owner merges; Claude, connector | to do |
 | 5 | Replace the GitHub workflows, turn off GitHub Pages | Claude by pull request; owner for the Pages setting | to do |
 
@@ -53,7 +53,8 @@ Merge first. GitHub Pages keeps serving justin.dev and both hosts build from `ma
 GitHub, pull GitHub `main` into Gitea `main` before the next post, or `publish.yml` refuses to push.
 
 On the `workers.dev` address, check the pages, `/llms.txt`, a Markdown copy, the feed, and that a missing page
-returns 404. Then:
+shows the site's own 404 page. Branch previews answer a bare "Not found" there, so this has to be checked on the
+production build; do not switch DNS until it is right. Then:
 
 1. Set the zone's Browser Cache TTL to "respect existing headers" (now 4 hours), so edits show up promptly.
 2. Add the Worker route `justin.dev/*`. It has no effect while the records are DNS-only.
@@ -100,7 +101,7 @@ jobs:
           done
 ```
 
-Confirm the check's app name on the first real build before relying on it. Then:
+The check's app name was confirmed on this branch's first build. Then:
 
 - Delete `check.yaml` once preview builds have proved themselves; keep it to check pull requests from forks.
 - Turn off GitHub Pages in the repository settings and remove `static/CNAME`.
