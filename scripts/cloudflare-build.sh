@@ -14,5 +14,3 @@ CI=1 scripts/check.sh public
 if [ "${WORKERS_CI_BRANCH:-main}" != main ]; then
   hugo --gc --minify --cleanDestinationDir --destination public --baseURL /
 fi
-
-cp cloudflare/_headers public/_headers

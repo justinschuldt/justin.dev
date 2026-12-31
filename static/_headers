@@ -1,6 +1,3 @@
-# Response headers on Cloudflare; copied into public/ by scripts/cloudflare-build.sh.
-# Not in static/: Cloudflare does not serve this file, and the Gitea publish job expects a 200 for each changed
-# file under static/.
 # Cloudflare sends text files without a charset, which garbles non-ASCII characters in browsers.
 /llms.txt
   Content-Type: text/plain; charset=utf-8
